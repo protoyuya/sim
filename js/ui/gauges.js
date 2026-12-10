@@ -39,55 +39,62 @@ export class InstrumentCluster {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Outer metallic bezel
+    // Outer anodized metallic bezel
     const bezelGrad = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r * 1.08);
-    bezelGrad.addColorStop(0, '#12151c');
-    bezelGrad.addColorStop(0.88, '#1a1f2b');
-    bezelGrad.addColorStop(0.95, '#3b4254');
-    bezelGrad.addColorStop(1, '#0d1016');
+    bezelGrad.addColorStop(0, '#121316');
+    bezelGrad.addColorStop(0.88, '#1d2025');
+    bezelGrad.addColorStop(0.95, '#3b4049');
+    bezelGrad.addColorStop(1, '#0c0d0f');
     ctx.beginPath();
     ctx.arc(cx, cy, r * 1.04, 0, Math.PI * 2);
     ctx.fillStyle = bezelGrad;
     ctx.fill();
 
-    // Inner dial face
+    // Inner matte carbon dial face
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2);
-    ctx.fillStyle = '#0c0f15';
+    ctx.fillStyle = '#101215';
     ctx.fill();
 
     const startAngle = Math.PI * 0.75;
     const endAngle = Math.PI * 2.25;
     const span = endAngle - startAngle;
     const tachMax = eng.tachMax;
+    const isBmwM = eng.id === 's54' || eng.id === 's65_v8';
 
-    // Redline arc
+    // Authentic E46 M3 yellow warning zone (7,500-8,000 RPM) & solid crimson redline (8,000-9,000 RPM)
+    const yellowWidthRpm = eng.id === 's54' ? 500 : eng.id === 's65_v8' ? 400 : 750;
     const redlineStart = startAngle + (eng.redlineRpm / tachMax) * span;
-    const yellowStart = startAngle + ((eng.redlineRpm - 800) / tachMax) * span;
+    const yellowStart = startAngle + ((eng.redlineRpm - yellowWidthRpm) / tachMax) * span;
 
+    // Segmented E46 M3 warm-up / yellow warning arc
     ctx.lineWidth = r * 0.085;
+    ctx.save();
+    ctx.setLineDash([4, 3]);
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.84, yellowStart, redlineStart);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+    ctx.strokeStyle = '#f59f00';
     ctx.stroke();
+    ctx.restore();
 
+    // Solid redline arc
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.84, redlineStart, endAngle);
-    ctx.strokeStyle = 'rgba(239, 68, 68, 0.92)';
+    ctx.strokeStyle = '#e03131';
     ctx.stroke();
 
-    // Active RPM glow arc
+    // Subtle active RPM sweep arc (BMW amber-orange -> yellow -> crimson)
     const rpmFrac = Math.max(0, Math.min(1, physics.rpm / tachMax));
     const rpmAngle = startAngle + rpmFrac * span;
-    ctx.lineWidth = r * 0.045;
+    ctx.lineWidth = r * 0.036;
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.92, startAngle, rpmAngle);
     const arcColor =
-      physics.rpm >= eng.redlineRpm - 150
-        ? '#ef4444'
-        : physics.rpm >= eng.redlineRpm - 900
-          ? '#f59e0b'
-          : '#38bdf8';
+      physics.rpm >= eng.redlineRpm - 100
+        ? '#e03131'
+        : physics.rpm >= eng.redlineRpm - yellowWidthRpm
+          ? '#f59f00'
+          : '#ff5a1f';
     ctx.strokeStyle = arcColor;
     ctx.stroke();
 
@@ -122,58 +129,69 @@ export class InstrumentCluster {
       }
     }
 
+    // Subtle ///M tri-color accent on BMW M engines
+    if (isBmwM) {
+      const mY = cy - r * 0.37;
+      const sw = r * 0.055;
+      const sh = r * 0.09;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(cx - sw * 1.65, mY, sw, sh);
+      ctx.fillStyle = '#1d4ed8';
+      ctx.fillRect(cx - sw * 0.5, mY, sw, sh);
+      ctx.fillStyle = '#e03131';
+      ctx.fillRect(cx + sw * 0.65, mY, sw, sh);
+    }
+
     // Center digital readout: Gear + RPM
-    ctx.font = `600 ${Math.round(r * 0.085)}px "Inter", system-ui, sans-serif`;
-    ctx.fillStyle = '#94a3b8';
+    ctx.font = `600 ${Math.round(r * 0.082)}px "Inter", system-ui, sans-serif`;
+    ctx.fillStyle = '#8a9099';
     ctx.textAlign = 'center';
-    ctx.fillText('RPM x1000', cx, cy - r * 0.25);
+    ctx.fillText('1/min ×1000', cx, cy - r * 0.21);
 
     // Gear badge box
     const boxW = r * 0.36;
     const boxH = r * 0.34;
     const boxY = cy + r * 0.36;
-    ctx.fillStyle = '#141925';
-    ctx.strokeStyle = physics.shifting ? '#f59e0b' : '#2d3748';
+    ctx.fillStyle = '#16181c';
+    ctx.strokeStyle = physics.shifting ? '#f59f00' : '#32363f';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(cx - boxW / 2, boxY - boxH / 2, boxW, boxH, 6);
+    ctx.roundRect(cx - boxW / 2, boxY - boxH / 2, boxW, boxH, 4);
     ctx.fill();
     ctx.stroke();
 
     ctx.font = `800 ${Math.round(r * 0.24)}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = physics.gear === 0 ? '#94a3b8' : physics.gear === -1 ? '#f87171' : '#38bdf8';
+    ctx.fillStyle = physics.gear === 0 ? '#8a9099' : physics.gear === -1 ? '#e03131' : '#ff5a1f';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(physics.getGearLabel(), cx, boxY + 1);
 
     // Digital RPM below gear
     ctx.font = `700 ${Math.round(r * 0.115)}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = physics.limiterActive ? '#ef4444' : '#f1f5f9';
+    ctx.fillStyle = physics.limiterActive ? '#e03131' : '#f1f3f5';
     ctx.fillText(String(Math.round(physics.rpm)).padStart(4, ' '), cx, cy + r * 0.68);
 
-    // Needle
+    // Needle (BMW M crimson-orange)
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(rpmAngle);
-    ctx.shadowColor = 'rgba(239, 68, 68, 0.7)';
-    ctx.shadowBlur = 10;
     ctx.beginPath();
-    ctx.moveTo(-r * 0.16, -2.5);
+    ctx.moveTo(-r * 0.16, -2.6);
     ctx.lineTo(r * 0.83, -0.8);
     ctx.lineTo(r * 0.83, 0.8);
-    ctx.lineTo(-r * 0.16, 2.5);
+    ctx.lineTo(-r * 0.16, 2.6);
     ctx.closePath();
-    ctx.fillStyle = '#ef4444';
+    ctx.fillStyle = '#ff4d1a';
     ctx.fill();
     ctx.restore();
 
     // Needle cap
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.1, 0, Math.PI * 2);
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#1c1f24';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#64748b';
+    ctx.strokeStyle = '#525864';
     ctx.stroke();
   }
 
@@ -182,15 +200,16 @@ export class InstrumentCluster {
     const cx = w / 2;
     const cy = h / 2 + 6;
     const r = Math.min(w, h) * 0.43;
+    const eng = physics.engine;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Bezel
+    // Anodized bezel
     const bezelGrad = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r * 1.08);
-    bezelGrad.addColorStop(0, '#12151c');
-    bezelGrad.addColorStop(0.88, '#1a1f2b');
-    bezelGrad.addColorStop(0.95, '#3b4254');
-    bezelGrad.addColorStop(1, '#0d1016');
+    bezelGrad.addColorStop(0, '#121316');
+    bezelGrad.addColorStop(0.88, '#1d2025');
+    bezelGrad.addColorStop(0.95, '#3b4049');
+    bezelGrad.addColorStop(1, '#0c0d0f');
     ctx.beginPath();
     ctx.arc(cx, cy, r * 1.04, 0, Math.PI * 2);
     ctx.fillStyle = bezelGrad;
@@ -198,43 +217,73 @@ export class InstrumentCluster {
 
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.96, 0, Math.PI * 2);
-    ctx.fillStyle = '#0c0f15';
+    ctx.fillStyle = '#101215';
     ctx.fill();
 
     const startAngle = Math.PI * 0.75;
     const endAngle = Math.PI * 2.25;
     const span = endAngle - startAngle;
     const isMph = this.unit === 'mph';
-    const maxSpeed = isMph ? 200 : 320;
-    const speed = isMph ? physics.getSpeedMph() : physics.getSpeedKmh();
+    const isHighTopSpeed = eng.id.startsWith('f1_') || eng.id === 'ferrari_f136' || eng.id === 'lexus_lfa_v10';
+    // Authentic E46 M3 dual-scale: 0-185 MPH (with inner 0-300 KM/H) for street cars, 0-220 MPH / 360 KM/H for F1/supercars
+    const maxMph = isHighTopSpeed ? 220 : 185;
+    const maxKmh = isHighTopSpeed ? 360 : 300;
+    const maxSpeed = isMph ? maxMph : maxKmh;
+    const speedMph = physics.getSpeedMph();
+    const speedKmh = physics.getSpeedKmh();
+    const speed = isMph ? speedMph : speedKmh;
     const majorStep = isMph ? 20 : 40;
 
-    // Ticks
+    // Outer primary scale ticks & labels
     const minorStep = majorStep / 4;
     for (let v = 0; v <= maxSpeed; v += minorStep) {
       const frac = v / maxSpeed;
       const ang = startAngle + frac * span;
       const isMajor = v % majorStep === 0;
-      const innerR = isMajor ? r * 0.74 : r * 0.82;
-      const outerR = r * 0.89;
+      const innerR = isMajor ? r * 0.76 : r * 0.83;
+      const outerR = r * 0.90;
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
       ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
-      ctx.lineWidth = isMajor ? 2.2 : 1;
-      ctx.strokeStyle = isMajor ? '#e2e8f0' : '#475569';
+      ctx.lineWidth = isMajor ? 2.1 : 1;
+      ctx.strokeStyle = isMajor ? '#f1f3f5' : '#495057';
       ctx.stroke();
 
       if (isMajor) {
-        const labelR = r * 0.6;
-        ctx.font = `700 ${Math.round(r * 0.115)}px "Inter", system-ui, sans-serif`;
-        ctx.fillStyle = '#cbd5e1';
+        const labelR = r * 0.64;
+        ctx.font = `700 ${Math.round(r * 0.11)}px "Inter", system-ui, sans-serif`;
+        ctx.fillStyle = '#e9ecef';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(String(v), cx + Math.cos(ang) * labelR, cy + Math.sin(ang) * labelR);
       }
     }
 
-    // Boost / Vacuum mini-bar inside speedometer (shows turbo shaft kRPM when turbocharged)
+    // Concentric secondary inner scale (KM/H inside MPH just like a real US-spec BMW E46 M3!)
+    const secMax = isMph ? maxMph * 1.60934 : maxKmh / 1.60934;
+    const secStep = isMph ? 40 : 20;
+    for (let sv = secStep; sv <= secMax; sv += secStep) {
+      const frac = sv / secMax;
+      if (frac > 1.0) break;
+      const ang = startAngle + frac * span;
+      const tickIn = r * 0.51;
+      const tickOut = r * 0.545;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * tickIn, cy + Math.sin(ang) * tickIn);
+      ctx.lineTo(cx + Math.cos(ang) * tickOut, cy + Math.sin(ang) * tickOut);
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = 'rgba(255, 138, 76, 0.55)';
+      ctx.stroke();
+
+      const secLabelR = r * 0.44;
+      ctx.font = `600 ${Math.round(r * 0.072)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = 'rgba(255, 138, 76, 0.78)';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(sv), cx + Math.cos(ang) * secLabelR, cy + Math.sin(ang) * secLabelR);
+    }
+
+    // Boost / Vacuum readout inside speedometer
     const boostPsi = physics.boostPsi;
     const boostLabel =
       physics.intake.forcedInduction === 'none'
@@ -243,43 +292,49 @@ export class InstrumentCluster {
           ? `${boostPsi >= 0 ? '+' : ''}${boostPsi.toFixed(1)} PSI • ${Math.round(physics.turboRpm / 1000)}k`
           : `${boostPsi >= 0 ? 'SC +' : 'VAC '}${boostPsi.toFixed(1)} PSI`;
 
-    ctx.font = `600 ${Math.round(r * 0.085)}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = boostPsi > 1 ? '#38bdf8' : '#94a3b8';
+    ctx.font = `600 ${Math.round(r * 0.078)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = boostPsi > 1 ? '#ff5a1f' : '#8a9099';
     ctx.textAlign = 'center';
-    ctx.fillText(boostLabel, cx, cy - r * 0.24);
+    ctx.fillText(boostLabel, cx, cy - r * 0.21);
 
-    // Digital speed
-    ctx.font = `800 ${Math.round(r * 0.24)}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = '#f8fafc';
+    // Primary digital speed + secondary dual-unit digital readout
+    ctx.font = `800 ${Math.round(r * 0.22)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#f1f3f5';
     ctx.fillText(String(Math.round(speed)), cx, cy + r * 0.42);
 
-    ctx.font = `600 ${Math.round(r * 0.095)}px "Inter", system-ui, sans-serif`;
-    ctx.fillStyle = '#64748b';
-    ctx.fillText(isMph ? 'MPH' : 'KM/H', cx, cy + r * 0.62);
+    ctx.font = `700 ${Math.round(r * 0.088)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#ff5a1f';
+    ctx.fillText(isMph ? 'MPH' : 'KM/H', cx, cy + r * 0.59);
 
-    // Needle
+    ctx.font = `600 ${Math.round(r * 0.076)}px "JetBrains Mono", monospace`;
+    ctx.fillStyle = '#8a9099';
+    ctx.fillText(
+      isMph ? `${Math.round(speedKmh)} km/h` : `${Math.round(speedMph)} mph`,
+      cx,
+      cy + r * 0.72
+    );
+
+    // Needle (BMW M amber-orange)
     const spdAngle = startAngle + Math.min(1, speed / maxSpeed) * span;
     ctx.save();
     ctx.translate(cx, cy);
     ctx.rotate(spdAngle);
-    ctx.shadowColor = 'rgba(56, 189, 248, 0.55)';
-    ctx.shadowBlur = 8;
     ctx.beginPath();
-    ctx.moveTo(-r * 0.15, -2.2);
-    ctx.lineTo(r * 0.81, -0.7);
-    ctx.lineTo(r * 0.81, 0.7);
-    ctx.lineTo(-r * 0.15, 2.2);
+    ctx.moveTo(-r * 0.15, -2.4);
+    ctx.lineTo(r * 0.81, -0.75);
+    ctx.lineTo(r * 0.81, 0.75);
+    ctx.lineTo(-r * 0.15, 2.4);
     ctx.closePath();
-    ctx.fillStyle = '#38bdf8';
+    ctx.fillStyle = '#ff4d1a';
     ctx.fill();
     ctx.restore();
 
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.095, 0, Math.PI * 2);
-    ctx.fillStyle = '#1e293b';
+    ctx.fillStyle = '#1c1f24';
     ctx.fill();
     ctx.lineWidth = 2;
-    ctx.strokeStyle = '#64748b';
+    ctx.strokeStyle = '#525864';
     ctx.stroke();
   }
 

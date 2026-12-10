@@ -82,14 +82,14 @@ export class SampleEngine {
 
     this.raspEq = this.ctx.createBiquadFilter();
     this.raspEq.type = 'peaking';
-    this.raspEq.Q.value = 2.2;
+    this.raspEq.Q.value = 1.15;
 
     this.highEq = this.ctx.createBiquadFilter();
     this.highEq.type = 'highshelf';
     this.highEq.frequency.value = 2800;
 
     this.shaper = this.ctx.createWaveShaper();
-    this.shaper.curve = makeSaturationCurve(1.8);
+    this.shaper.curve = makeSaturationCurve(1.05);
     this.shaper.oversample = '2x';
 
     // --- OFF-THROTTLE (COAST / ENGINE-BRAKING) TIMBRE CHAIN ---
@@ -98,16 +98,18 @@ export class SampleEngine {
 
     this.coastHp = this.ctx.createBiquadFilter();
     this.coastHp.type = 'highpass';
-    this.coastHp.frequency.value = 135;
+    this.coastHp.frequency.value = 105;
 
+    // Gentle warm low-mid body instead of narrow resonant bandpass (removes hollow/robotic coast tone)
     this.coastRes = this.ctx.createBiquadFilter();
-    this.coastRes.type = 'bandpass';
-    this.coastRes.frequency.value = 540;
-    this.coastRes.Q.value = 1.1;
+    this.coastRes.type = 'peaking';
+    this.coastRes.frequency.value = 420;
+    this.coastRes.Q.value = 0.75;
+    this.coastRes.gain.value = 2.5;
 
     this.coastLp = this.ctx.createBiquadFilter();
     this.coastLp.type = 'lowpass';
-    this.coastLp.frequency.value = 1950;
+    this.coastLp.frequency.value = 2200;
 
     // Shared Muffler & 2D Listener Output Filter
     this.exhaustLp = this.ctx.createBiquadFilter();
@@ -227,21 +229,22 @@ export class SampleEngine {
     const listener = physics.listener;
     const diaScale = physics.config.pipeDiaScale || 1.0;
 
-    const bassDb = prof.bassDb + (muffler.bassBoost - 1.0) * 14 + (diaScale - 1.0) * 8;
-    this.bassEq.gain.setTargetAtTime(Math.max(-8, Math.min(12, bassDb)), t, 0.03);
+    const bassDb = prof.bassDb + (muffler.bassBoost - 1.0) * 10 + (diaScale - 1.0) * 6;
+    this.bassEq.gain.setTargetAtTime(Math.max(-6, Math.min(9, bassDb)), t, 0.03);
 
     const turbDamp = physics.intake.forcedInduction === 'turbo' ? 0.55 : 1.0;
-    const raspDb = prof.raspDb * headers.raspMult * midpipe.raspMult * turbDamp;
+    const raspDb = prof.raspDb * headers.raspMult * midpipe.raspMult * turbDamp * 0.65;
     this.raspEq.frequency.setTargetAtTime(prof.raspHz / Math.max(0.8, diaScale), t, 0.03);
-    this.raspEq.gain.setTargetAtTime(Math.max(-4, Math.min(11, raspDb)), t, 0.03);
+    this.raspEq.gain.setTargetAtTime(Math.max(-3, Math.min(5.5, raspDb)), t, 0.03);
 
-    const highDb = prof.highDb + (muffler.metallicRing - 0.4) * 7 + (headers.brightness - 1.0) * 5;
-    this.highEq.gain.setTargetAtTime(Math.max(-6, Math.min(10, highDb)), t, 0.03);
+    const highDb = (prof.highDb + (muffler.metallicRing - 0.4) * 5 + (headers.brightness - 1.0) * 4) * 0.7;
+    this.highEq.gain.setTargetAtTime(Math.max(-5, Math.min(6, highDb)), t, 0.03);
 
     const lpHz = Math.min(midpipe.lowpassHz, muffler.lowpassHz, listener.listenerLpHz);
     this.exhaustLp.frequency.setTargetAtTime(Math.max(900, lpHz), t, 0.03);
 
-    this.shaper.curve = makeSaturationCurve(Math.max(1.1, muffler.drive * 1.15));
+    // Subtle analog warmth only (prevents harsh digital/robotic distortion on real .wav loops)
+    this.shaper.curve = makeSaturationCurve(Math.max(0.85, Math.min(1.22, muffler.drive * 0.85)));
   }
 
   update(physics, masterGain, muted) {
@@ -286,18 +289,32 @@ export class SampleEngine {
       organicFlutter *= 1.0 + brapDepth * (brapWave - 0.35) * 0.08;
     }
 
+    // Multi-bank equal-power cosine crossfade (blends warm organic baritone body at low-mid RPM
+    // smoothly into crisp high-RPM screamer bank on street/sport engines like the S54, GT3 & LFA!)
+    const isF1 = eng.id.startsWith('f1_');
+    let baritoneBankGain = activeBankKey === 'baritone' ? 1.0 : 0.0;
+    let screamerBankGain = activeBankKey === 'screamer' ? 1.0 : 0.0;
+    if (!isF1 && activeBankKey === 'screamer') {
+      const xf = Math.max(0, Math.min(1, (rpmNorm - 0.18) / 0.54));
+      baritoneBankGain = Math.cos(xf * 0.5 * Math.PI) * 0.78;
+      screamerBankGain = Math.max(0.32, Math.cos((1.0 - xf) * 0.5 * Math.PI));
+    }
+
     for (const [bankKey, layers] of Object.entries(this.banks)) {
-      const isActiveBank = bankKey === activeBankKey;
+      const bankGain = bankKey === 'baritone' ? baritoneBankGain : screamerBankGain;
+      const bankSweep = bankKey === 'screamer' ? 1.0 + rpmNorm * 6.8 : 1.0 + rpmNorm * 1.65;
+      const bankPitch = bankKey === 'baritone' ? Math.min(1.35, enginePitch * 0.92) : enginePitch;
+
       for (const layer of layers) {
-        if (!isActiveBank) {
+        if (bankGain <= 0.005) {
           layer.gain.gain.setTargetAtTime(0, t, 0.025);
           continue;
         }
         const dist = Math.abs(rpmNorm - layer.center);
         const weight = dist < layer.bandWidth ? Math.cos((dist / layer.bandWidth) * (Math.PI * 0.5)) : 0;
-        const rate = Math.max(0.45, Math.min(3.6, ((enginePitch * targetSweep) / layer.nativePitch) * organicFlutter));
-        layer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
-        layer.gain.gain.setTargetAtTime(weight * 0.85, t, 0.018);
+        const rate = Math.max(0.5, Math.min(3.2, ((bankPitch * bankSweep) / layer.nativePitch) * organicFlutter));
+        layer.source.playbackRate.setTargetAtTime(rate, t, 0.018);
+        layer.gain.gain.setTargetAtTime(weight * bankGain * 0.82, t, 0.02);
       }
     }
 
