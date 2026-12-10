@@ -338,6 +338,7 @@ export const ENGINES = {
       bodyFreq: 270,
       screamFreq: 3800,
       subHarmonic: 0.42, // bridgeport idle "brap-brap-brap"
+      rotaryBrap: true,
       idleJitter: 0.55,
       mechanicalWhine: 0.18,
       defaultIntake: 'turbo',

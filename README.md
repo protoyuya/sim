@@ -36,3 +36,8 @@ https://protoyuya.github.io/sim/
 python3 -m http.server 8080 --bind 127.0.0.1
 ```
 Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
+
+## Open-Source Asset Credits & Licenses
+- `assets/audio/loop_0..5.wav`: Racing car engine loops by `domasx2` (OpenGameArt.org, **CC0 1.0 Public Domain**).
+- `assets/audio/sr_engine0/1/3/7.wav`: Engine audio loops from [Stunt Rally](https://github.com/stuntrally/stuntrally) (**GPLv3**).
+- `assets/models/ferrari.glb`: 3D sports car model from [Three.js Examples](https://github.com/mrdoob/three.js) (**MIT License**).

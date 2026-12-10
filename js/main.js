@@ -331,7 +331,13 @@ function populateGearButtons() {
     const btn = document.createElement('button');
     btn.className = 'gear-btn';
     btn.dataset.gear = String(g);
-    btn.textContent = g === -1 ? 'R' : g === 0 ? 'N' : String(g);
+    if (g >= 1) {
+      const maxSpd = Math.round(physics.getGearMaxSpeed(g, cluster.unit));
+      btn.innerHTML = `<span>${g}</span><small class="gear-spd">${maxSpd}</small>`;
+      btn.title = `Gear ${g} (max ${maxSpd} ${cluster.unit.toUpperCase()} at redline)`;
+    } else {
+      btn.textContent = g === -1 ? 'R' : 'N';
+    }
     btn.addEventListener('click', () => {
       ensureAudioStarted();
       physics.requestShift(g);
@@ -467,6 +473,8 @@ function initControls() {
   });
   finalDriveSelect.addEventListener('change', () => {
     physics.config.finalDrive = Number(finalDriveSelect.value);
+    populateGearButtons();
+    updateActiveGearUI();
     saveSettings();
   });
   flywheelSelect.addEventListener('change', () => {
@@ -608,6 +616,8 @@ function initControls() {
   unitToggleBtn.addEventListener('click', () => {
     cluster.unit = cluster.unit === 'mph' ? 'kmh' : 'mph';
     unitToggleBtn.textContent = cluster.unit === 'mph' ? 'MPH' : 'KM/H';
+    populateGearButtons();
+    updateActiveGearUI();
     saveSettings();
   });
 

@@ -56,6 +56,7 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
       bodyFreq: 215,
       screamFreq: 2950,
       subHarmonic: 0.12,
+      rotaryBrap: 0,
       idleJitter: 0.18,
       mechanicalWhine: 0.16,
       // Exhaust geometry (meters, speed of sound ~560 m/s in hot exhaust gas)
@@ -102,6 +103,7 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
     this.scPhase = 0;
     this.gearWhinePhase = 0;
     this.mechPhase = 0;
+    this.brapPhase = 0;
 
     // Active cylinder blowdown pressure impulses (pure non-oscillatory shockwave + gas roar)
     this.pulses = [];
@@ -391,6 +393,16 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
 
       const cutGain = combustionAllowed ? 1.0 : 0.14;
 
+      // Iconic Mazda 13B Bridgeport Idle "BRAP-BRAP-BRAP-BRAP" (6.5 Hz rhythmic port-overlap lope below 2,500 RPM!)
+      let brapMod = 1.0;
+      if (cfg.rotaryBrap > 0.5 && rpm < 2600 && throttle < 0.35) {
+        const brapDepth = Math.max(0, 1 - Math.max(0, rpm - 1100) / 1500) * Math.max(0, 1 - throttle / 0.35);
+        this.brapPhase += 6.6 * dt * 6.2831853;
+        if (this.brapPhase > 6.2831853) this.brapPhase -= 6.2831853;
+        const pulse = Math.pow(0.5 + 0.5 * Math.sin(this.brapPhase), 2.4);
+        brapMod = (1 - brapDepth) + brapDepth * (0.22 + 1.35 * pulse);
+      }
+
       // 2. Multi-Runner Acoustic Waveguide (Bank A + Bank B runners -> Collector -> Main Pipe w/ open-end reflection)
       const speedSound = 560;
       const delayA = Math.max(6, Math.min(this.bankSize - 2, Math.floor((cfg.runnerLenA / speedSound) * sr)));
@@ -402,8 +414,8 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
 
       // Uneven cross-plane V8 / rotary bank emphasis via pressure-wave modulation
       const bankMod = 1.0 + cfg.subHarmonic * 0.42;
-      this.bankABuf[this.bankWrite] = bankASig * cutGain * bankMod + outA * -0.32;
-      this.bankBBuf[this.bankWrite] = bankBSig * cutGain + outB * -0.32;
+      this.bankABuf[this.bankWrite] = bankASig * cutGain * bankMod * brapMod + outA * -0.32;
+      this.bankBBuf[this.bankWrite] = bankBSig * cutGain * brapMod + outB * -0.32;
       this.bankWrite = (this.bankWrite + 1) % this.bankSize;
 
       const rawEngine = (outA + outB) * 0.72;
