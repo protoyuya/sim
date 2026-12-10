@@ -118,12 +118,24 @@ export class CarScene3D {
       draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
       const loader = new GLTFLoader();
       loader.setDRACOLoader(draco);
+      this.glbModels = {};
 
-      const gltf = await loader.loadAsync('./assets/models/ferrari.glb');
-      this.glbCarTemplate = gltf.scene;
-      this.buildSignature = null;
+      const loadOne = async (key, url) => {
+        try {
+          const gltf = await loader.loadAsync(url);
+          this.glbModels[key] = gltf.scene;
+          this.buildSignature = null;
+        } catch (err) {
+          console.warn(`3D GLB model (${key}) failed to load:`, err);
+        }
+      };
+
+      await Promise.all([
+        loadOne('s54', './assets/models/e46_m3.glb'),
+        loadOne('ferrari_f136', './assets/models/ferrari.glb'),
+      ]);
     } catch (err) {
-      console.warn('3D GLB car model failed to load, keeping procedural X-Ray shell:', err);
+      console.warn('3D GLB car loader failed to init, keeping procedural X-Ray shell:', err);
     }
   }
 
@@ -283,15 +295,39 @@ export class CarScene3D {
         this.bodyShellGroup.add(wGroup);
         this.wheels.push(wGroup);
       }
-    } else if (eng.id === 'ferrari_f136' && this.glbCarTemplate) {
-      // Real Ferrari 458 Italia .glb 3D model ONLY when Ferrari 458 is selected!
-      const carModel = this.glbCarTemplate.clone(true);
-      carModel.rotation.y = Math.PI;
-      carModel.scale.setScalar(0.95);
-      carModel.position.set(0, 0.02, -0.05);
+    } else if (this.glbModels && this.glbModels[eng.id]) {
+      // Real 3D .glb model matched to the selected car (BMW E46 M3 GTR for s54, Ferrari 458 for ferrari_f136)
+      const carModel = this.glbModels[eng.id].clone(true);
+      if (eng.id === 'ferrari_f136') {
+        carModel.rotation.y = Math.PI;
+        carModel.scale.setScalar(0.95);
+        carModel.position.set(0, 0.02, -0.05);
+      } else {
+        // Auto-normalize any Sketchfab/glTF car model to our 4.5m wheelbase & ground plane (y = 0)
+        const box = new THREE.Box3().setFromObject(carModel);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+        // Orient longest horizontal axis along Z (front/back)
+        if (size.x > size.z) {
+          carModel.rotation.y = Math.PI / 2;
+        }
+        const maxLen = Math.max(size.x, size.z, 0.001);
+        const targetLen = 4.48;
+        const scale = targetLen / maxLen;
+        carModel.scale.setScalar(scale);
+        carModel.updateMatrixWorld(true);
+        const box2 = new THREE.Box3().setFromObject(carModel);
+        const center2 = new THREE.Vector3();
+        box2.getCenter(center2);
+        carModel.position.x -= center2.x;
+        carModel.position.z -= center2.z;
+        carModel.position.y -= box2.min.y;
+      }
 
       const xrayBodyMat = new THREE.MeshPhysicalMaterial({
-        color: 0xef4444,
+        color: eng.id === 'ferrari_f136' ? 0xef4444 : 0x38bdf8,
         transparent: true,
         opacity: 0.24,
         roughness: 0.18,
