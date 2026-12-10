@@ -1,0 +1,26 @@
+# DYNO — Modular Car Engine, Exhaust & Drivetrain Simulator
+
+An interactive, zero-dependency browser-based car engine, exhaust, transmission, combustion, and aerodynamics simulator with real-time Web Audio synthesis, 6-band real `.wav` resynthesis, and a semi-translucent 3D Three.js end-to-end powertrain X-ray view.
+
+## Features
+- **11 Researched Vehicles & Engines**:
+  - **Road & Track**: BMW E46 M3 (`S54B32`), Porsche 992 911 GT3 (`4.0L Flat-6`), Toyota Supra MK4 (`2JZ-GTE`), Ford Mustang GT (`5.0L Coyote Gen 3`), Mazda RX-7 FD3S (`13B-REW`), Ferrari 458 Italia (`F136 4.5L V8`), Lexus LFA (`1LR-GUE 4.8L V10`).
+  - **Formula 1**: 1995 Ferrari `3.0L V12` (17k RPM), 2004 `3.0L V10` (19k RPM), 2006–2013 `2.4L V8` (18k RPM), Modern `1.6L V6 Turbo-Hybrid` (15k RPM + 36 PSI MGU-H).
+- **Modular Drivetrain & Exhaust Workbench**:
+  - Hot-swappable **Intake/Forced Induction** (Stock, Open Cone CAI, Carbon Plenum + ITBs, Twin-Scroll Turbo + BOV, F1 MGU-H Turbo, Roots Supercharger).
+  - 3-stage **Exhaust System** (Headers, Midpipe/Cat/X-Pipe, Muffler/Titanium/Straight Pipe) + live **Primary Runner Length (mm)** & **Primary ID (mm)** geometry sliders.
+  - Exact factory **Transmissions & Gear Ratios** (Getrag 420G, Porsche 7-Speed PDK, Getrag V160, Ford MT-82-D4, Mazda 5MT, Ferrari 7-Speed DCT, Lexus Aisin 6-Speed ASG, F1 7/8-Speed Seamless, 5-Speed Straight-Cut Dog-Box), Final Drive, and Flywheel Weight.
+  - **Aerodynamics** (Cd, Cl, live Drag Force, Downforce, Aero HP Loss) + **Live Dyno Torque & HP Chart**.
+- **Hybrid Real-Sample + Pure Physics Audio Engine**:
+  - Toggle live between **Real Samples (Hybrid)** (6-band CC0 `.wav` loops with On-Throttle/Coast crossfade + custom `.wav` drop-in loader) and **Pure Physics Synth** (custom `AudioWorkletProcessor` with multi-runner waveguide exhaust, asymmetric blowdown impulses, turbo shaft spool/flutter, straight-cut gear whine, and overrun pops).
+  - **2D Top-Down Acoustic Listening Position View** (1. Engine Bay, 2. Driver's Seat, 3. Right Behind Exhaust, 4. Far Behind Trackside).
+- **Live 4-Stroke Combustion & 3D E2E X-Ray View**:
+  - Real-time Ideal Gas Law air intake, AFR fuel injection, spark timing advance (Auto ECU or Manual), knock/misfire physics, and animated Cylinder #1 cutaway + $P\text{–}\theta$ pressure trace.
+  - Interactive **Three.js 3D Semi-Translucent E2E Powertrain & Exhaust** view (animated pistons/rods/crankshaft, gearbox, driveshaft, individual headers, catalytic converters, muffler, exhaust gas pulses, and flames).
+  - **Tactile Analog Pedals** (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API) + **Measured 0–60 MPH / 0–100 KM/H / 1/4-Mile Timer**.
+
+## Running Locally
+```bash
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.

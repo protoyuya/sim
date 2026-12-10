@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DYNO — Modular Car Engine & Exhaust Simulator</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">DYNO</span>
+        <div class="brand-text">
+          <h1>Engine &amp; Drivetrain Sound Simulator</h1>
+          <span id="activeBuildSummary" class="build-summary">BMW S54B32 • Carbon ITBs • Unequal Headers • 6MT</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="ignitionBtn" class="btn btn-ignition" title="Start / Stop Engine Audio">
+          <span class="led-dot"></span>
+          <span id="ignitionLabel">START ENGINE</span>
+        </button>
+
+        <button id="blipBtn" class="btn btn-secondary" title="Quick Throttle Blip">Blip</button>
+        <button id="demoPullBtn" class="btn btn-accent" title="Automated 1st to 4th Gear Pull">Dyno Pull 1→4</button>
+        <button id="resetBtn" class="btn btn-secondary" title="Reset speed to 0, Neutral gear, idle RPM">↺ Reset</button>
+        <button id="audioModeBtn" class="btn btn-secondary btn-sm" title="Switch between Real Recorded .wav Hybrid and Pure Procedural Physics Synth">Audio: Real Samples</button>
+        <label class="btn btn-secondary btn-sm" title="Drop or select a custom real car .wav/.mp3/.ogg loop">
+          <span id="customWavLabel">Load .WAV</span>
+          <input id="customWavInput" type="file" accept="audio/*" hidden />
+        </label>
+        <button id="clearWavBtn" class="btn btn-secondary btn-sm" style="display:none;" title="Revert to built-in 6-band .wav loops">✕</button>
+
+        <div class="volume-group">
+          <button id="muteBtn" class="btn btn-icon" title="Mute / Unmute">🔊</button>
+          <input id="volumeSlider" type="range" min="0" max="100" value="75" aria-label="Master Volume" />
+        </div>
+
+        <button id="unitToggleBtn" class="btn btn-secondary btn-sm" title="Toggle MPH / KM/H">MPH</button>
+      </div>
+    </header>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- LEFT: Instrument Cluster, Visualizer, Gearbox & Analog Pedals -->
+      <section class="cockpit-col">
+        <!-- Shift Light LED Bar -->
+        <div class="shift-lights" id="shiftLights" aria-label="Shift Light Indicator">
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+          <span class="shift-led"></span>
+        </div>
+
+        <!-- Dual Analog Gauges -->
+        <div class="gauges-row">
+          <div class="gauge-card">
+            <canvas id="tachCanvas"></canvas>
+          </div>
+          <div class="gauge-card">
+            <canvas id="speedCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Measured Performance Timer (0-60 MPH / 0-100 KM/H / 1/4 Mile) -->
+        <div class="panel perf-bar">
+          <div class="perf-item">
+            <span class="perf-label">0–60 MPH</span>
+            <span id="perf0to60" class="perf-val mono">--.-- s</span>
+          </div>
+          <div class="perf-item">
+            <span class="perf-label">0–100 KM/H</span>
+            <span id="perf0to100" class="perf-val mono">--.-- s</span>
+          </div>
+          <div class="perf-item">
+            <span class="perf-label">1/4 MILE</span>
+            <span id="perfQuarter" class="perf-val mono">--.-- s</span>
+          </div>
+          <div class="perf-item">
+            <span class="perf-label">RUN TIMER</span>
+            <span id="perfElapsed" class="perf-val perf-status mono">READY</span>
+          </div>
+        </div>
+
+        <!-- Live Audio Waveform & FFT Visualizer -->
+        <div class="panel scope-panel">
+          <div class="panel-header">
+            <span>EXHAUST ACOUSTIC SPECTRUM &amp; WAVEFORM</span>
+            <span id="telemetryReadout" class="mono-pill">850 RPM • LOAD 10% • N</span>
+          </div>
+          <canvas id="scopeCanvas"></canvas>
+        </div>
+
+        <!-- Bottom Controls: Gearbox + Tactile Analog Pedals -->
+        <div class="controls-row">
+          <!-- Transmission / Shifter -->
+          <div class="panel shifter-panel">
+            <div class="panel-header">
+              <span>TRANSMISSION SHIFTER</span>
+              <span id="transBadge" class="mono-pill">6-SPEED MANUAL</span>
+            </div>
+
+            <div class="paddle-row">
+              <button id="shiftDownBtn" class="btn btn-paddle">
+                <span>− DOWNSHIFT</span>
+                <kbd>Q / ←</kbd>
+              </button>
+              <button id="shiftUpBtn" class="btn btn-paddle btn-paddle-up">
+                <span>UPSHIFT +</span>
+                <kbd>E / →</kbd>
+              </button>
+            </div>
+
+            <div id="gearButtons" class="gear-grid">
+              <!-- Populated dynamically based on selected transmission -->
+            </div>
+
+            <div class="assist-toggles">
+              <label class="toggle-chip">
+                <input type="checkbox" id="autoClutchToggle" checked />
+                <span>Auto-Clutch</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="autoBlipToggle" checked />
+                <span>Rev-Match Blip</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Analog Pedals -->
+          <div class="panel pedals-panel">
+            <div class="panel-header">
+              <span>ANALOG PEDALS</span>
+              <label class="toggle-chip toggle-inline" title="Keep throttle held where you release it so you can tune exhaust at steady RPM">
+                <input type="checkbox" id="holdThrottleToggle" />
+                <span>Hold Gas (Dyno Lock)</span>
+              </label>
+            </div>
+
+            <div class="pedals-hint">
+              Drag vertically, use mouse wheel on gas, or hold <kbd>W</kbd> / <kbd>S</kbd> / <kbd>C</kbd>
+            </div>
+
+            <div class="pedal-box">
+              <!-- Clutch Pedal -->
+              <div class="pedal-unit" id="clutchPedal" data-pedal="clutch">
+                <div class="pedal-track">
+                  <div class="pedal-fill fill-clutch"></div>
+                  <div class="pedal-pad">
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                  </div>
+                </div>
+                <div class="pedal-footer">
+                  <span class="pedal-name">CLUTCH</span>
+                  <span class="pedal-pct mono">0%</span>
+                </div>
+              </div>
+
+              <!-- Brake Pedal -->
+              <div class="pedal-unit" id="brakePedal" data-pedal="brake">
+                <div class="pedal-track">
+                  <div class="pedal-fill fill-brake"></div>
+                  <div class="pedal-pad">
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                  </div>
+                </div>
+                <div class="pedal-footer">
+                  <span class="pedal-name">BRAKE</span>
+                  <span class="pedal-pct mono">0%</span>
+                </div>
+              </div>
+
+              <!-- Gas / Throttle Pedal -->
+              <div class="pedal-unit pedal-gas" id="throttlePedal" data-pedal="throttle">
+                <div class="pedal-track">
+                  <div class="pedal-fill fill-gas"></div>
+                  <div class="pedal-pad">
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                    <span class="grip"></span>
+                  </div>
+                </div>
+                <div class="pedal-footer">
+                  <span class="pedal-name">THROTTLE</span>
+                  <span class="pedal-pct mono">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2D Acoustic Listening Position View -->
+        <div class="panel listener-panel">
+          <div class="panel-header">
+            <span>LISTENING POSITION (2D ACOUSTIC VIEW — CLICK SPOT ON CAR)</span>
+            <span id="listenerBadge" class="mono-pill">3. RIGHT BEHIND EXHAUST</span>
+          </div>
+
+          <canvas id="listenerCanvas"></canvas>
+
+          <div id="listenerBtnRow" class="listener-btn-row">
+            <!-- Populated dynamically from LISTENER_POSITIONS -->
+          </div>
+          <p id="listenerDesc" class="component-desc"></p>
+        </div>
+
+        <!-- Interactive Three.js Semi-Translucent E2E Powertrain & Exhaust View -->
+        <div class="panel scene3d-panel">
+          <div class="panel-header">
+            <span>3D E2E POWERTRAIN &amp; EXHAUST X-RAY (DRAG ORBIT • SCROLL ZOOM)</span>
+            <div class="comb-header-right">
+              <button id="e2eCamBtn" class="btn btn-secondary btn-sm">E2E Side View</button>
+              <button id="toggleBodyBtn" class="btn btn-secondary btn-sm">Ghost Body: ON</button>
+            </div>
+          </div>
+          <div id="scene3dContainer" class="scene3d-container"></div>
+        </div>
+
+        <!-- 4-Stroke Combustion Chamber & ECU Simulation -->
+        <div class="panel combustion-panel">
+          <div class="panel-header">
+            <span>4-STROKE COMBUSTION SIMULATION (AIR + FUEL + SPARK)</span>
+            <div class="comb-header-right">
+              <select id="cutawaySpeedSelect" class="styled-select select-compact" title="Visual animation speed">
+                <option value="0.035" selected>1/30x Slow-Mo</option>
+                <option value="0.012">1/80x Ultra-Slow</option>
+                <option value="0.1">1/10x Fast</option>
+                <option value="1">1x Real-Time</option>
+              </select>
+              <span id="combStatusBadge" class="mono-pill">OPTIMAL</span>
+            </div>
+          </div>
+
+          <canvas id="cutawayCanvas"></canvas>
+
+          <div class="comb-metrics">
+            <div class="metric-box">
+              <span class="metric-label">MANIFOLD (MAP)</span>
+              <span id="combMapVal" class="metric-value mono">35 kPa</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">AIR / CYL</span>
+              <span id="combAirVal" class="metric-value mono">0 mg</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">FUEL / CYL</span>
+              <span id="combFuelVal" class="metric-value mono">0 mg</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">SPARK TIMING</span>
+              <span id="combSparkVal" class="metric-value mono">14° BTDC</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">FUEL FLOW</span>
+              <span id="combFlowVal" class="metric-value mono">0.0 L/h</span>
+            </div>
+          </div>
+
+          <div class="ecu-controls">
+            <div class="ecu-slider-group">
+              <label for="afrSlider">
+                Fuel Mixture (AFR): <span id="afrVal" class="mono">13.2 : 1</span>
+              </label>
+              <input id="afrSlider" class="range-full" type="range" min="9.5" max="18.5" step="0.1" value="13.2" />
+            </div>
+
+            <div class="ecu-slider-group">
+              <div class="ecu-timing-header">
+                <label for="timingSlider">
+                  Spark Advance: <span id="timingVal" class="mono">AUTO</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="autoTimingToggle" checked />
+                  <span>Auto ECU Map</span>
+                </label>
+              </div>
+              <input id="timingSlider" class="range-full" type="range" min="0" max="42" step="1" value="22" disabled />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT: Modular Component Workbench -->
+      <aside class="builder-col">
+        <!-- Engine Selection -->
+        <div class="panel builder-card">
+          <div class="panel-header">
+            <span>1. ENGINE BLOCK</span>
+            <div class="comb-header-right">
+              <label class="toggle-chip toggle-inline" title="Automatically match intake, exhaust, transmission, flywheel, and aero when switching cars">
+                <input type="checkbox" id="autoMatchBuildToggle" checked />
+                <span>Match Car Parts</span>
+              </label>
+              <span id="engineRedlineBadge" class="mono-pill">REDLINE 8,000 RPM</span>
+            </div>
+          </div>
+          <div id="enginePresetGrid" class="engine-grid">
+            <!-- Populated by JS -->
+          </div>
+          <p id="engineDesc" class="component-desc"></p>
+        </div>
+
+        <!-- Intake & Forced Induction -->
+        <div class="panel builder-card">
+          <div class="panel-header">
+            <span>2. INTAKE &amp; INDUCTION</span>
+          </div>
+          <select id="intakeSelect" class="styled-select"></select>
+          <p id="intakeDesc" class="component-desc"></p>
+        </div>
+
+        <!-- Exhaust Setup (3 Modular Stages) -->
+        <div class="panel builder-card">
+          <div class="panel-header">
+            <span>3. EXHAUST SYSTEM</span>
+          </div>
+
+          <div class="field-group">
+            <label for="headersSelect">Headers / Exhaust Manifold</label>
+            <select id="headersSelect" class="styled-select"></select>
+            <p id="headersDesc" class="component-desc"></p>
+          </div>
+
+          <div class="field-group">
+            <label for="midpipeSelect">Midpipe / Catalytic Converter</label>
+            <select id="midpipeSelect" class="styled-select"></select>
+            <p id="midpipeDesc" class="component-desc"></p>
+          </div>
+
+          <div class="field-group">
+            <label for="mufflerSelect">Muffler / Axle-Back</label>
+            <select id="mufflerSelect" class="styled-select"></select>
+            <p id="mufflerDesc" class="component-desc"></p>
+          </div>
+
+          <div class="split-fields" style="margin-top: 10px; padding-top: 8px; border-top: 1px solid #1e2638;">
+            <div class="field-group">
+              <label for="runnerLenSlider">Primary Length: <span id="runnerLenVal" class="mono">540 mm</span></label>
+              <input id="runnerLenSlider" class="range-full" type="range" min="60" max="150" value="100" />
+            </div>
+            <div class="field-group">
+              <label for="pipeDiaSlider">Primary ID: <span id="pipeDiaVal" class="mono">44.5 mm</span></label>
+              <input id="pipeDiaSlider" class="range-full" type="range" min="80" max="130" value="100" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Transmission & Drivetrain -->
+        <div class="panel builder-card">
+          <div class="panel-header">
+            <span>4. TRANSMISSION &amp; DRIVETRAIN</span>
+          </div>
+
+          <div class="field-group">
+            <label for="transSelect">Gearbox</label>
+            <select id="transSelect" class="styled-select"></select>
+            <p id="transDesc" class="component-desc"></p>
+          </div>
+
+          <div class="split-fields">
+            <div class="field-group">
+              <label for="finalDriveSelect">Final Drive</label>
+              <select id="finalDriveSelect" class="styled-select"></select>
+            </div>
+            <div class="field-group">
+              <label for="flywheelSelect">Flywheel</label>
+              <select id="flywheelSelect" class="styled-select"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Aerodynamics Setup & Live Telemetry -->
+        <div class="panel builder-card">
+          <div class="panel-header">
+            <span>5. AERODYNAMICS</span>
+            <span id="aeroCdBadge" class="mono-pill">Cd 0.32 • Cl 0.08</span>
+          </div>
+
+          <div class="field-group">
+            <label for="aeroSelect">Aero Package</label>
+            <select id="aeroSelect" class="styled-select"></select>
+            <p id="aeroDesc" class="component-desc"></p>
+          </div>
+
+          <div class="field-group">
+            <label for="wingTrimSlider">Wing / Aero Trim: <span id="wingTrimVal" class="mono">100%</span></label>
+            <input id="wingTrimSlider" class="range-full" type="range" min="50" max="150" value="100" />
+          </div>
+
+          <div class="aero-metrics">
+            <div class="metric-box">
+              <span class="metric-label">DRAG FORCE</span>
+              <span id="aeroDragVal" class="metric-value mono">0 N</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">DOWNFORCE</span>
+              <span id="aeroDownforceVal" class="metric-value mono">0 kg</span>
+            </div>
+            <div class="metric-box">
+              <span class="metric-label">AERO LOSS</span>
+              <span id="aeroPowerVal" class="metric-value mono">0 hp</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Dyno Torque & Horsepower Graph -->
+        <div class="panel builder-card dyno-panel">
+          <div class="panel-header">
+            <span>6. LIVE DYNO CHART (HP &amp; TORQUE)</span>
+            <span class="mono-pill">WOT CURVE</span>
+          </div>
+          <canvas id="dynoCanvas"></canvas>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>

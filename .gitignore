@@ -1,0 +1,18 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Python / Dev tools
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Temporary downloads / scratch
+/tmp/
+*.tmp
+*.log
