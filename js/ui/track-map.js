@@ -76,12 +76,12 @@ export class TrackMapView {
     const padY = 16;
     this.pulse += dt * 4.2;
 
-    // 1. Dark radar background
-    ctx.fillStyle = '#080c14';
+    // 1. Matte carbon telemetry background
+    ctx.fillStyle = '#0e1013';
     ctx.fillRect(0, 0, w, h);
 
     // Subtle telemetry grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.06)';
+    ctx.strokeStyle = 'rgba(241, 243, 245, 0.04)';
     ctx.lineWidth = 1;
     const step = 24;
     ctx.beginPath();
@@ -182,9 +182,9 @@ export class TrackMapView {
           ctx.lineTo(p.x, p.y);
         }
       }
-      ctx.strokeStyle = '#38bdf8';
-      ctx.shadowColor = 'rgba(56, 189, 248, 0.65)';
-      ctx.shadowBlur = 8;
+      ctx.strokeStyle = '#ff5a1f';
+      ctx.shadowColor = 'rgba(255, 90, 31, 0.45)';
+      ctx.shadowBlur = 5;
       ctx.lineWidth = 4;
       ctx.stroke();
       ctx.shadowBlur = 0;
