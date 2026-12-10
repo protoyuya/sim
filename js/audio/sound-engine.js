@@ -14,7 +14,8 @@ export class SoundEngine {
     this.initialized = false;
     this.muted = false;
     this.masterGain = 0.75;
-    this.audioMode = 'hybrid'; // 'hybrid' (Real .wav Samples + Physics FX) | 'synth' (Pure Procedural Physics)
+    this.audioMode = 'hybrid'; // 'hybrid' (Real .wav) | 'wasm' (1D FDTD Gas-Dynamics WASM) | 'synth' (Pure JS Synth)
+    this.wasmReady = false;
     this.pendingConfig = null;
     this.irCache = new Map();
     this.currentIrKey = null;
@@ -74,6 +75,9 @@ export class SoundEngine {
         this.sampleEngine.applyConfig(this.pendingConfig);
       }
     });
+
+    // Fetch & compile the 1D FDTD Gas-Dynamics WebAssembly module and pass it into the AudioWorklet thread
+    this._loadWasmEngine();
 
     this.convolver.connect(this.wetGain);
 
@@ -183,8 +187,27 @@ export class SoundEngine {
     this.muted = Boolean(muted);
   }
 
+  async _loadWasmEngine() {
+    try {
+      const resp = await fetch('./wasm-engine/pkg/gas_dynamics.wasm');
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const bytes = await resp.arrayBuffer();
+      const module = await WebAssembly.compile(bytes);
+      if (this.worklet) {
+        this.worklet.port.postMessage({ type: 'wasmModule', module });
+        this.wasmReady = true;
+      }
+    } catch (err) {
+      console.warn('WASM 1D Gas-Dynamics module failed to load:', err);
+    }
+  }
+
   setAudioMode(mode) {
-    this.audioMode = mode === 'synth' ? 'synth' : 'hybrid';
+    if (mode === 'wasm' || mode === 'synth' || mode === 'hybrid') {
+      this.audioMode = mode;
+    } else {
+      this.audioMode = 'hybrid';
+    }
     if (this.sampleEngine) {
       this.sampleEngine.enabled = this.audioMode === 'hybrid';
     }
@@ -290,8 +313,7 @@ export class SoundEngine {
   update(physics) {
     if (!this.worklet) return;
     const useSamples = this.audioMode === 'hybrid' && this.sampleEngine && this.sampleEngine.loaded;
-    // In Hybrid mode, real .wav loops carry 100% of the clean engine & intake voice while the worklet
-    // ONLY adds clean mechanical FX (turbo spool/BOV, supercharger, straight-cut gear whine, pops, clunk)!
+    const useWasm = this.audioMode === 'wasm' && this.wasmReady;
     const synthCombustionMix = useSamples ? 0.0 : 1.0;
 
     this.worklet.port.postMessage({
@@ -306,6 +328,7 @@ export class SoundEngine {
         turboRpm: physics.turboRpm,
         wastegateOpen: physics.wastegateOpen,
         synthCombustionMix,
+        useWasm: useWasm ? 1 : 0,
         running: physics.running,
         limiterActive: physics.limiterActive,
         masterGain: this.muted ? 0 : this.masterGain,

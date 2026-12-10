@@ -167,9 +167,14 @@ function loadSettings() {
       if (typeof data.config.autoClutch === 'boolean') physics.config.autoClutch = data.config.autoClutch;
       if (typeof data.config.autoBlip === 'boolean') physics.config.autoBlip = data.config.autoBlip;
     }
-    if (data.audioMode === 'synth' || data.audioMode === 'hybrid') {
+    if (data.audioMode === 'synth' || data.audioMode === 'hybrid' || data.audioMode === 'wasm') {
       sound.setAudioMode(data.audioMode);
-      audioModeBtn.textContent = data.audioMode === 'hybrid' ? 'Audio: Real Samples' : 'Audio: Pure Synth';
+      audioModeBtn.textContent =
+        data.audioMode === 'hybrid'
+          ? 'Audio: Real Samples'
+          : data.audioMode === 'wasm'
+            ? 'Audio: WASM 1D Gas'
+            : 'Audio: Pure Synth';
     }
     if (typeof data.volume === 'number') {
       volumeSlider.value = String(Math.max(0, Math.min(100, data.volume)));
@@ -570,9 +575,15 @@ function initControls() {
 
   audioModeBtn.addEventListener('click', async () => {
     await ensureAudioStarted();
-    const nextMode = sound.audioMode === 'hybrid' ? 'synth' : 'hybrid';
+    const order = ['hybrid', 'wasm', 'synth'];
+    const nextMode = order[(order.indexOf(sound.audioMode) + 1) % order.length];
     sound.setAudioMode(nextMode);
-    audioModeBtn.textContent = nextMode === 'hybrid' ? 'Audio: Real Samples' : 'Audio: Pure Synth';
+    audioModeBtn.textContent =
+      nextMode === 'hybrid'
+        ? 'Audio: Real Samples'
+        : nextMode === 'wasm'
+          ? 'Audio: WASM 1D Gas'
+          : 'Audio: Pure Synth';
     saveSettings();
   });
 

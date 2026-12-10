@@ -34,7 +34,8 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
       running: 1,
       limiterActive: 0,
       masterGain: 0.72,
-      synthCombustionMix: 1.0, // 1.0 in Pure Synth mode, ~0.22 in Hybrid Sample mode (adds punch/pops/turbo/gears)
+      synthCombustionMix: 1.0,
+      useWasm: 0,
     };
 
     this.cur = { ...this.target };
@@ -176,6 +177,10 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
     this.pink2 = 0;
     this.brown = 0;
 
+    // Compiled WebAssembly 1D FDTD Gas-Dynamics Exhaust Solver instance
+    this.wasmStep = null;
+    this.wasmReset = null;
+
     this.port.onmessage = (e) => this._onMessage(e.data);
   }
 
@@ -192,6 +197,7 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
       if (typeof s.turboRpm === 'number') this.target.turboRpm = s.turboRpm;
       if (typeof s.wastegateOpen === 'number') this.target.wastegateOpen = s.wastegateOpen;
       if (typeof s.synthCombustionMix === 'number') this.target.synthCombustionMix = s.synthCombustionMix;
+      if (typeof s.useWasm === 'number') this.target.useWasm = s.useWasm;
       this.target.running = s.running ? 1 : 0;
       this.target.limiterActive = s.limiterActive ? 1 : 0;
       if (typeof s.masterGain === 'number') this.target.masterGain = s.masterGain;
@@ -203,6 +209,15 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
       }
     } else if (msg.type === 'config') {
       Object.assign(this.cfg, msg.config);
+    } else if (msg.type === 'wasmModule' && msg.module) {
+      try {
+        const inst = new WebAssembly.Instance(msg.module);
+        this.wasmStep = inst.exports.step;
+        this.wasmReset = inst.exports.reset;
+        if (this.wasmReset) this.wasmReset();
+      } catch (err) {
+        this.wasmStep = null;
+      }
     }
   }
 
@@ -388,16 +403,25 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
 
       const rawEngine = (outA + outB) * 0.72;
 
-      // Main collector / X-pipe waveguide with inverted open-tailpipe standing-wave reflection
-      const pipeDelay = Math.max(
-        10,
-        Math.min(this.combSize - 2, Math.floor((cfg.pipeLenM / speedSound) * sr + cfg.combDelayMs * 0.0005 * sr))
-      );
-      const readIdx = (this.combWrite - pipeDelay + this.combSize) % this.combSize;
-      const delayed = this.combBuf[readIdx];
-      this.combBuf[this.combWrite] = rawEngine + delayed * -0.34;
-      this.combWrite = (this.combWrite + 1) % this.combSize;
-      const exhaustWave = rawEngine * (1 - cfg.combMix * 0.35) + delayed * cfg.combMix;
+      // Main collector / X-pipe: either WebAssembly 1D FDTD Gas-Dynamics Solver OR JS waveguide
+      let exhaustWave = 0;
+      if (this.target.useWasm > 0.5 && this.wasmStep) {
+        // Map physical exhaust pipe length (0.9m..2.5m) to 1D FDTD discrete cells (10..30)
+        const cells = Math.max(10, Math.min(30, Math.round(cfg.pipeLenM * 14)));
+        const waveC = 0.42; // Courant-stable wave speed (< 0.5)
+        const damp = Math.max(0.955, Math.min(0.992, 0.968 + cfg.metallicRing * 0.022));
+        exhaustWave = this.wasmStep(rawEngine * 0.85, waveC, damp, cells) * 1.65;
+      } else {
+        const pipeDelay = Math.max(
+          10,
+          Math.min(this.combSize - 2, Math.floor((cfg.pipeLenM / speedSound) * sr + cfg.combDelayMs * 0.0005 * sr))
+        );
+        const readIdx = (this.combWrite - pipeDelay + this.combSize) % this.combSize;
+        const delayed = this.combBuf[readIdx];
+        this.combBuf[this.combWrite] = rawEngine + delayed * -0.34;
+        this.combWrite = (this.combWrite + 1) % this.combSize;
+        exhaustWave = rawEngine * (1 - cfg.combMix * 0.35) + delayed * cfg.combMix;
+      }
 
       // 3. Exhaust Acoustic Shaping (Sub-Bass Chest Thump + Turbulent Exhaust Roar + S54 Rasp + Titanium Scream)
       const turbDamp = cfg.forcedInduction === 'turbo' ? 1 - (cfg.turbineDamping || 0.4) : 1.0;
