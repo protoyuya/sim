@@ -12,6 +12,7 @@ export class SoundEngine {
     this.analyser = null;
     this.compressor = null;
     this.initialized = false;
+    this._initPromise = null;
     this.muted = false;
     this.masterGain = 0.75;
     this.audioMode = 'hybrid'; // 'hybrid' (Real .wav) | 'wasm' (1D FDTD Gas-Dynamics WASM) | 'synth' (Pure JS Synth)
@@ -28,7 +29,19 @@ export class SoundEngine {
       }
       return true;
     }
+    if (this._initPromise) {
+      return this._initPromise;
+    }
 
+    this._initPromise = this._doInit();
+    try {
+      return await this._initPromise;
+    } finally {
+      this._initPromise = null;
+    }
+  }
+
+  async _doInit() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) {
       throw new Error('Web Audio API is not supported in this browser.');

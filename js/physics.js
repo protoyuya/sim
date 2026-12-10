@@ -182,14 +182,16 @@ export class DrivetrainPhysics {
       this.config.aeroId = eng.sound.defaultAero || 'street';
       const trans = TRANSMISSIONS[this.config.transmissionId];
       this.config.finalDrive = trans.finalDrive;
-      this.config.autoBlip = trans.autoBlipDefault || this.config.autoBlip;
+      this.config.autoBlip = Boolean(trans.autoBlipDefault);
     }
 
     const trans = TRANSMISSIONS[this.config.transmissionId];
     // Clamp gear if new transmission has fewer gears
     const maxGear = trans.gears.length - 1;
     if (this.gear > maxGear) this.gear = maxGear;
-    this.rpm = Math.max(eng.idleRpm, Math.min(this.rpm, eng.redlineRpm));
+    if (this.running) {
+      this.rpm = Math.max(eng.idleRpm, Math.min(this.rpm, eng.redlineRpm));
+    }
   }
 
   setTransmission(transId) {
@@ -610,8 +612,8 @@ export class DrivetrainPhysics {
   _stepPerfTimer(dt, prevSpeed, curSpeed) {
     const p = this.perf;
 
-    // Re-arm automatically once car comes back to a full stop after a completed run
-    if (curSpeed < 0.12 && p.state === 'RUNNING' && p.elapsedSec > 0.5) {
+    // Re-arm automatically once car comes back to a full stop after a running or completed run
+    if (curSpeed < 0.12 && (p.state === 'RUNNING' || p.state === 'DONE') && p.elapsedSec > 0.5) {
       p.state = 'READY';
     }
 
