@@ -96,6 +96,27 @@
           </div>
         </div>
 
+        <!-- Autonomous AI Race Track & City Auto-Drive -->
+        <div class="panel track-panel">
+          <div class="panel-header">
+            <span>AI TRACK &amp; CITY AUTO-DRIVE</span>
+            <span id="trackHudBadge" class="mono-pill">STANDBY</span>
+          </div>
+          <div class="track-controls">
+            <select id="trackSelect" aria-label="Select Race Track or City Course"></select>
+            <button id="trackDriveBtn" class="btn btn-accent btn-sm" title="Let the AI driver run continuous laps with real braking, cornering &amp; rev-match downshifts">
+              ▶ Auto-Drive
+            </button>
+          </div>
+          <div class="track-hud-row">
+            <span id="trackSectorLabel" class="track-sector-label">Pick a track or city cruise to listen hands-free while swapping exhausts &amp; listening spots.</span>
+            <span id="trackLapPct" class="mono track-pct">0%</span>
+          </div>
+          <div class="track-progress-bar">
+            <div id="trackProgressFill" class="track-progress-fill"></div>
+          </div>
+        </div>
+
         <!-- Live Audio Waveform & FFT Visualizer -->
         <div class="panel scope-panel">
           <div class="panel-header">
