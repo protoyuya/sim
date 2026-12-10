@@ -11,6 +11,7 @@ import {
   LISTENER_POSITIONS,
 } from './presets.js';
 import { DrivetrainPhysics } from './physics.js';
+import { TRACKS, TrackDriver } from './track-driver.js';
 import { SoundEngine } from './audio/sound-engine.js';
 import { InstrumentCluster } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
@@ -22,6 +23,7 @@ import { CarScene3D } from './ui/scene-3d.js';
 const STORAGE_KEY = 'dyno_engine_sim_settings_v1';
 
 const physics = new DrivetrainPhysics();
+const trackDriver = new TrackDriver();
 const sound = new SoundEngine();
 
 const cluster = new InstrumentCluster({
@@ -97,6 +99,14 @@ const perf0to100 = document.getElementById('perf0to100');
 const perfQuarter = document.getElementById('perfQuarter');
 const perfElapsed = document.getElementById('perfElapsed');
 
+// AI Track & City Auto-Drive Elements
+const trackSelect = document.getElementById('trackSelect');
+const trackDriveBtn = document.getElementById('trackDriveBtn');
+const trackHudBadge = document.getElementById('trackHudBadge');
+const trackSectorLabel = document.getElementById('trackSectorLabel');
+const trackLapPct = document.getElementById('trackLapPct');
+const trackProgressFill = document.getElementById('trackProgressFill');
+
 // Combustion & ECU Elements
 const cutawaySpeedSelect = document.getElementById('cutawaySpeedSelect');
 const combStatusBadge = document.getElementById('combStatusBadge');
@@ -133,6 +143,7 @@ function saveSettings() {
       manualTimingDeg: physics.combustion.manualTimingDeg,
       cutawaySpeed: Number(cutawaySpeedSelect.value),
       showBodyShell: scene3d.showBodyShell,
+      trackId: trackDriver.trackId,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (_) {}
@@ -208,6 +219,11 @@ function loadSettings() {
       scene3d.showBodyShell = data.showBodyShell;
       toggleBodyBtn.textContent = data.showBodyShell ? 'Ghost Body: ON' : 'Ghost Body: OFF';
     }
+    if (data.trackId && TRACKS[data.trackId]) {
+      trackDriver.trackId = data.trackId;
+      trackSelect.value = data.trackId;
+      trackSectorLabel.textContent = trackDriver.track.description;
+    }
   } catch (_) {}
 }
 
@@ -240,6 +256,20 @@ function updateIgnitionUI() {
   }
 }
 
+function stopTrackDriverUI() {
+  if (trackDriver.active) {
+    trackDriver.stop(physics);
+    physics.trackDriverActive = false;
+  }
+  trackDriveBtn.classList.remove('active');
+  trackDriveBtn.textContent = '▶ Auto-Drive';
+  trackHudBadge.textContent = 'STANDBY';
+  trackHudBadge.className = 'mono-pill';
+  trackSectorLabel.textContent = trackDriver.track.description;
+  trackLapPct.textContent = '0%';
+  trackProgressFill.style.width = '0%';
+}
+
 const pedals = new PedalController({
   clutchEl: document.getElementById('clutchPedal'),
   brakeEl: document.getElementById('brakePedal'),
@@ -251,6 +281,9 @@ const pedals = new PedalController({
       physics.stopDemoPull();
       demoPullBtn.classList.remove('active');
       demoPullBtn.textContent = 'Dyno Pull 1→4';
+    }
+    if (trackDriver.active) {
+      stopTrackDriverUI();
     }
   },
 });
@@ -558,6 +591,9 @@ function initControls() {
 
   demoPullBtn.addEventListener('click', async () => {
     await ensureAudioStarted();
+    if (trackDriver.active) {
+      stopTrackDriverUI();
+    }
     if (physics.demoPullActive) {
       physics.stopDemoPull();
       demoPullBtn.classList.remove('active');
@@ -569,8 +605,44 @@ function initControls() {
     }
   });
 
+  // Populate & bind AI Race Track / City Auto-Drive
+  populateSelect(trackSelect, TRACKS);
+  trackSelect.value = trackDriver.trackId;
+  trackSectorLabel.textContent = trackDriver.track.description;
+
+  trackSelect.addEventListener('change', () => {
+    const newId = trackSelect.value;
+    if (TRACKS[newId]) {
+      trackDriver.trackId = newId;
+      if (trackDriver.active) {
+        trackDriver.start(newId, physics);
+      } else {
+        trackSectorLabel.textContent = trackDriver.track.description;
+      }
+      saveSettings();
+    }
+  });
+
+  trackDriveBtn.addEventListener('click', async () => {
+    await ensureAudioStarted();
+    if (trackDriver.active) {
+      stopTrackDriverUI();
+    } else {
+      if (physics.demoPullActive) {
+        physics.stopDemoPull();
+        demoPullBtn.classList.remove('active');
+        demoPullBtn.textContent = 'Dyno Pull 1→4';
+      }
+      trackDriver.start(trackSelect.value, physics);
+      physics.trackDriverActive = true;
+      trackDriveBtn.classList.add('active');
+      trackDriveBtn.textContent = '■ Stop Track';
+    }
+  });
+
   resetBtn.addEventListener('click', () => {
     blipTimer = 0;
+    stopTrackDriverUI();
     pedals.reset();
     physics.reset();
     demoPullBtn.classList.remove('active');
@@ -686,6 +758,10 @@ function frame(now) {
   const dt = Math.min(0.05, (now - lastTime) / 1000);
   lastTime = now;
 
+  physics.trackDriverActive = trackDriver.active;
+  if (trackDriver.active) {
+    trackDriver.step(dt, physics);
+  }
   pedals.step(dt, physics);
 
   // Quick throttle blip override
@@ -695,6 +771,20 @@ function frame(now) {
   }
 
   physics.step(dt);
+
+  if (trackDriver.active) {
+    const hud = trackDriver.getHudSummary();
+    trackHudBadge.textContent = `LAP ${hud.lap} • ${hud.action}`;
+    trackHudBadge.className =
+      hud.action === 'BRAKING'
+        ? 'mono-pill track-braking'
+        : hud.action === 'FULL GAS'
+          ? 'mono-pill track-gas'
+          : 'mono-pill track-cruise';
+    trackSectorLabel.textContent = `${hud.segmentName}  →  ${hud.nextName} in ${hud.distM}m`;
+    trackLapPct.textContent = `${Math.round(hud.lapPct)}%`;
+    trackProgressFill.style.width = `${hud.lapPct.toFixed(1)}%`;
+  }
 
   if (!physics.demoPullActive && demoPullBtn.classList.contains('active')) {
     demoPullBtn.classList.remove('active');
