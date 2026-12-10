@@ -13,9 +13,9 @@ export class SoundEngine {
     this.compressor = null;
     this.initialized = false;
     this._initPromise = null;
-    this.muted = false;
+    this.muted = true;
     this.masterGain = 0.75;
-    this.audioMode = 'hybrid'; // 'hybrid' (Real .wav) | 'wasm' (1D FDTD Gas-Dynamics WASM) | 'synth' (Pure JS Synth)
+    this.audioMode = 'wasm'; // 'hybrid' (Real .wav) | 'wasm' (1D FDTD Gas-Dynamics WASM) | 'synth' (Pure JS Synth)
     this.wasmReady = false;
     this.pendingConfig = null;
     this.irCache = new Map();

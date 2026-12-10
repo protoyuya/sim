@@ -55,7 +55,7 @@ export const ENGINES = {
       defaultIntake: 'itb',
       defaultHeaders: 'unequal',  // stock S54 Section 1/2 rasp character
       defaultMidpipe: 'sport_cat',
-      defaultMuffler: 'sport',
+      defaultMuffler: 'titanium',
       defaultTransmission: 'getrag_420g',
       defaultFlywheel: 'lightweight',
       defaultAero: 'street',
@@ -881,7 +881,7 @@ export const TRANSMISSIONS = {
     shiftTimeMs: 250,
     gearWhine: 0.06,
     ignitionCutPop: false,
-    autoBlipDefault: false,
+    autoBlipDefault: true,
   },
   bmw_mdct7: {
     id: 'bmw_mdct7',

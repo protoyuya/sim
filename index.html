@@ -14,7 +14,7 @@
     }
   </script>
 </head>
-<body>
+<body class="mode-simple">
   <div class="app-shell">
     <!-- Top Control Bar -->
     <header class="top-bar">
@@ -22,14 +22,14 @@
         <span class="brand-badge">DYNO</span>
         <div class="brand-text">
           <h1>Engine &amp; Drivetrain Sound Simulator</h1>
-          <span id="activeBuildSummary" class="build-summary">BMW S54B32 • Carbon ITBs • Unequal Headers • 6MT</span>
+          <span id="activeBuildSummary" class="build-summary">BMW S54B32 • Carbon Plenum + ITBs • Unequal • Sport Cat • Titanium</span>
         </div>
       </div>
 
       <div class="top-actions">
         <div class="mode-tabs" role="tablist" aria-label="Simulator Mode">
-          <button id="tabSimpleBtn" class="mode-tab" role="tab" aria-selected="false" title="Clean S54-focused driving view">Simple (S54)</button>
-          <button id="tabAdvancedBtn" class="mode-tab active" role="tab" aria-selected="true" title="Full 12-car Dyno, 3D X-Ray, Combustion, Aero &amp; Exhaust Builder">Advanced</button>
+          <button id="tabSimpleBtn" class="mode-tab active" role="tab" aria-selected="true" title="Clean S54-focused driving view">Simple (S54)</button>
+          <button id="tabAdvancedBtn" class="mode-tab" role="tab" aria-selected="false" title="Full 12-car Dyno, 3D X-Ray, Combustion, Aero &amp; Exhaust Builder">Advanced</button>
         </div>
 
         <button id="ignitionBtn" class="btn btn-ignition" title="Start / Stop Engine Audio">
@@ -40,10 +40,10 @@
         <button id="blipBtn" class="btn btn-secondary" title="Quick Throttle Blip">Blip</button>
         <button id="demoPullBtn" class="btn btn-accent" title="Automated 1st to 4th Gear Pull">Dyno Pull 1→4</button>
         <button id="resetBtn" class="btn btn-secondary" title="Reset speed to 0, Neutral gear, idle RPM">↺ Reset</button>
-        <button id="audioModeBtn" class="btn btn-secondary btn-sm" title="Switch between Real Recorded .wav Hybrid, WASM 1D Gas-Dynamics, and Pure Synth">Audio: Real Samples</button>
+        <button id="audioModeBtn" class="btn btn-secondary btn-sm" title="Switch between Real Recorded .wav Hybrid, WASM 1D Gas-Dynamics, and Pure Synth">Audio: WASM 1D Gas</button>
 
         <div class="volume-group">
-          <button id="muteBtn" class="btn btn-icon" title="Mute / Unmute">🔊</button>
+          <button id="muteBtn" class="btn btn-icon" title="Mute / Unmute">🔇</button>
           <input id="volumeSlider" type="range" min="0" max="100" value="75" aria-label="Master Volume" />
         </div>
 
