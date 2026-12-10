@@ -268,6 +268,7 @@ export class DrivetrainPhysics {
 
     this.shifting = true;
     this.shiftIsUpshift = isUpshift;
+    this.shiftIsDownshift = isDownshift;
     this.targetGear = clamped;
     this.shiftDuration = this.transmission.shiftTimeMs / 1000;
     this.shiftTimer = this.shiftDuration;
@@ -368,8 +369,18 @@ export class DrivetrainPhysics {
       if (progress >= 0.48 && this.gear !== this.targetGear) {
         this.gear = this.targetGear;
       }
-      if (this.shiftBlipThrottle > 0 && progress < 0.72) {
-        effectiveThrottle = Math.max(effectiveThrottle, this.shiftBlipThrottle);
+      if (this.shiftIsDownshift && (this.config.autoBlip || this.transmission.type !== 'manual') && progress < 0.88) {
+        // Closed-loop rev-match blip: actively raise RPM to match lower gear speed with zero dip!
+        const targetRatio = Math.abs(this.getGearRatio(this.targetGear));
+        const wheelRpm = (Math.abs(this.speedMps) / (2 * Math.PI * WHEEL_RADIUS_M)) * 60;
+        const targetRpm = Math.min(eng.redlineRpm * 0.96, wheelRpm * targetRatio * this.config.finalDrive);
+        const rpmNeed = targetRpm - this.rpm;
+        if (rpmNeed > 80) {
+          effectiveThrottle = Math.max(effectiveThrottle, Math.min(1.0, 0.35 + rpmNeed / 1600));
+        } else if (rpmNeed > -120) {
+          // Hold matched RPM gently until clutch locks up
+          effectiveThrottle = Math.max(effectiveThrottle, 0.22);
+        }
       } else if (this.shiftIsUpshift && this.transmission.type === 'manual') {
         // Real manual upshift: lift off throttle completely while clutch is in,
         // then roll back on smoothly as clutch re-engages (prevents mid-shift rev flare!)
@@ -383,6 +394,7 @@ export class DrivetrainPhysics {
       if (this.shiftTimer <= 0) {
         this.shifting = false;
         this.shiftIsUpshift = false;
+        this.shiftIsDownshift = false;
         this.gear = this.targetGear;
         this.shiftBlipThrottle = 0;
       }
@@ -559,12 +571,12 @@ export class DrivetrainPhysics {
       const rpmDiff = this.rpm - transInputRpm;
 
       // Clutch torque transfer (proportional to slip + clamping force)
-      // On F1 launch control (when wheels are still catching up to high-RPM powerband), modulate clutch slip
-      // so the engine stays in its powerband instead of bogging down to 2,000 RPM!
-      const maxClutchTorque = 780 * clutchEngagement;
+      // Stronger bite when wheels pull engine RPM UP on downshift so RPM never sags!
+      const clutchGain = rpmDiff < 0 ? 1.15 : 0.42;
+      const maxClutchTorque = 950 * clutchEngagement;
       let clutchTorque = Math.max(
         -maxClutchTorque,
-        Math.min(maxClutchTorque, rpmDiff * 0.42 * clutchEngagement + netEngineTorque * clutchEngagement)
+        Math.min(maxClutchTorque, rpmDiff * clutchGain * clutchEngagement + netEngineTorque * clutchEngagement)
       );
       if (isF1 && this.gear === 1 && transInputRpm < eng.redlineRpm * 0.36 && commandedThrottle > 0.45) {
         // Brief ~0.8s F1 launch-control clutch slip near 11,500 RPM, then full lockup to 19,000 RPM!
