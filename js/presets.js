@@ -61,6 +61,61 @@ export const ENGINES = {
       'High-revving 3.2L inline-six with individual throttle bodies, VANOS variable valve timing, and an unmistakable metallic rasp above 4,500 RPM.',
   },
 
+  s65_v8: {
+    id: 's65_v8',
+    name: 'BMW S65B40 4.0L V8',
+    subtitle: 'E92 M3 • 4.0L Naturally Aspirated V8',
+    layout: '90° Cross-Plane V8',
+    displacement: '4.0L',
+    cylinders: 8,
+    boreMm: 92.0,
+    strokeMm: 75.2,
+    rodLenMm: 140.7,
+    compressionRatio: 12.0,
+    curbWeightKg: 1655,
+    strokeCycle: 720,
+    firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
+    cylinderGains: [1.10, 0.90, 0.94, 1.08, 1.06, 0.92, 1.09, 0.91],
+    idleRpm: 780,
+    redlineRpm: 8400,
+    maxRpm: 8600,
+    tachMax: 9000,
+    inertia: 0.088, // ultra-oversquare motorsport V8 snaps fast
+    engineBraking: 0.62,
+    torqueCurve: [
+      [780, 195],
+      [2000, 315],
+      [3900, 400],
+      [5500, 395],
+      [7000, 385],
+      [8300, 355],
+      [8600, 280],
+    ],
+    sound: {
+      pulseSharpness: 0.86,
+      raspAmount: 0.64,
+      raspFreq: 1680,
+      bodyFreq: 168, // deep V8 growl down low -> exotic scream above 5k
+      screamFreq: 3450,
+      subHarmonic: 0.34, // subtle cross-plane V8 lope
+      idleJitter: 0.22,
+      mechanicalWhine: 0.18,
+      runnerLenM: [0.52, 0.56],
+      primaryDiaMm: 45.0,
+      pipeLenM: 1.62,
+      wallMm: 1.2,
+      defaultIntake: 'itb',
+      defaultHeaders: 'equal',
+      defaultMidpipe: 'sport_cat',
+      defaultMuffler: 'titanium',
+      defaultTransmission: 'bmw_mdct7',
+      defaultFlywheel: 'lightweight',
+      defaultAero: 'street',
+    },
+    description:
+      'Legendary 8,400 RPM E90/E92 M3 4.0L V8 with 8 individual throttle bodies — deep V8 bark down low and a ferocious motorsport wail at redline.',
+  },
+
   gt3_flat6: {
     id: 'gt3_flat6',
     name: 'Porsche 4.0L Flat-6',
@@ -129,6 +184,9 @@ export const ENGINES = {
     rodLenMm: 142.0,
     compressionRatio: 8.5,
     curbWeightKg: 1555,
+    turboFlutter: true, // Iconic Supra big-single compressor surge flutter!
+    turboSpoolRate: 1.45, // Authentic big-turbo lag below 3,500 RPM -> huge boost hit!
+    boostThresholdRpm: 3400,
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.99],
@@ -240,6 +298,9 @@ export const ENGINES = {
     cylinders: 6, // 2 rotors x 3 faces per eccentric shaft cycle (2 combustion events per shaft rev -> 180° spacing)
     compressionRatio: 9.0,
     curbWeightKg: 1275,
+    turboFlutter: false,
+    turboSpoolRate: 1.55, // Authentic twin-turbo rotary lag -> explosive midrange surge!
+    boostThresholdRpm: 3800,
     strokeCycle: 540, // gives distinctive high-order rotary pitch signature
     firingAngles: [0, 90, 180, 270, 360, 450],
     cylinderGains: [1.12, 0.92, 1.1, 0.9, 1.14, 0.88],
@@ -404,6 +465,8 @@ export const ENGINES = {
     cylinders: 12,
     compressionRatio: 13.0,
     curbWeightKg: 660,
+    tireGrip: 2.15, // F1 racing slicks
+    launchRpmFrac: 0.60,
     strokeCycle: 720,
     // 12 evenly spaced firing events every 60° -> 6th-order operatic F1 V12 shriek!
     firingAngles: [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660],
@@ -455,6 +518,8 @@ export const ENGINES = {
     cylinders: 10,
     compressionRatio: 13.5,
     curbWeightKg: 605,
+    tireGrip: 2.25, // 2004 F1 grooved/slick race grip
+    launchRpmFrac: 0.62,
     strokeCycle: 720,
     firingAngles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
     cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 1.0, 0.99, 1.01, 0.99, 1.0],
@@ -507,6 +572,8 @@ export const ENGINES = {
     cylinders: 8,
     compressionRatio: 13.2,
     curbWeightKg: 640,
+    tireGrip: 2.2,
+    launchRpmFrac: 0.62,
     strokeCycle: 720,
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
     cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.98, 1.01, 0.99],
@@ -557,6 +624,11 @@ export const ENGINES = {
     cylinders: 6,
     compressionRatio: 11.5,
     curbWeightKg: 798,
+    tireGrip: 2.25,
+    launchRpmFrac: 0.68,
+    turboFlutter: false,
+    turboSpoolRate: 10.5, // MGU-H electric anti-lag!
+    boostThresholdRpm: 0,
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.99],
@@ -795,6 +867,19 @@ export const TRANSMISSIONS = {
     ignitionCutPop: false,
     autoBlipDefault: false,
   },
+  bmw_mdct7: {
+    id: 'bmw_mdct7',
+    name: 'BMW 7-Speed M-DCT (E92 M3)',
+    type: 'dct',
+    description: 'E92 M3 7-speed dual-clutch (4.81 / 2.59 / 1.70 / 1.28 / 1.00 / 0.84 / 0.67) with ferocious downshift blips.',
+    gears: [0, 4.81, 2.59, 1.7, 1.28, 1.0, 0.84, 0.67],
+    reverseRatio: 4.17,
+    finalDrive: 3.15,
+    shiftTimeMs: 65,
+    gearWhine: 0.09,
+    ignitionCutPop: true,
+    autoBlipDefault: true,
+  },
   porsche_pdk7: {
     id: 'porsche_pdk7',
     name: 'Porsche 7-Speed PDK (992 GT3)',
@@ -891,10 +976,10 @@ export const TRANSMISSIONS = {
     name: 'F1 7-Speed Seamless Sequential',
     type: 'dct',
     description: '15ms seamless-shift Formula 1 carbon gearbox with straight-cut whine and instant downshift blips.',
-    gears: [0, 3.05, 2.38, 1.92, 1.60, 1.36, 1.18, 1.04],
+    gears: [0, 3.45, 2.58, 2.02, 1.62, 1.34, 1.13, 0.96],
     reverseRatio: 3.1,
     finalDrive: 4.65,
-    shiftTimeMs: 22,
+    shiftTimeMs: 18,
     gearWhine: 0.42,
     ignitionCutPop: true,
     autoBlipDefault: true,
@@ -916,6 +1001,7 @@ export const TRANSMISSIONS = {
 
 export const FINAL_DRIVES = [
   { value: 3.13, label: '3.13 (Supra MK4 Tall)' },
+  { value: 3.15, label: '3.15 (BMW E92 M3 M-DCT)' },
   { value: 3.42, label: '3.42 (Lexus LFA)' },
   { value: 3.62, label: '3.62 (BMW E46 M3)' },
   { value: 3.73, label: '3.73 (Mustang GT PP)' },

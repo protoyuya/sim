@@ -33,6 +33,7 @@ const SAMPLE_BANKS = {
 
 const ENGINE_SAMPLE_PROFILES = {
   s54:           { bank: 'screamer', pitch: 1.05, bassDb: 2.0,  raspHz: 1480, raspDb: 4.5,  highDb: 2.0 },
+  s65_v8:        { bank: 'screamer', pitch: 0.96, bassDb: 4.5,  raspHz: 1680, raspDb: 4.0,  highDb: 3.2 },
   gt3_flat6:     { bank: 'screamer', pitch: 1.18, bassDb: 1.0,  raspHz: 1850, raspDb: 3.0,  highDb: 4.0 },
   jz2_gte:       { bank: 'baritone', pitch: 0.90, bassDb: 4.5,  raspHz: 1120, raspDb: 1.5,  highDb: 0.5 },
   coyote_v8:     { bank: 'baritone', pitch: 0.78, bassDb: 6.5,  raspHz: 960,  raspDb: 2.5,  highDb: 1.0 },
@@ -267,7 +268,11 @@ export class SampleEngine {
     const enginePitch = prof.pitch * geoPitch;
 
     const rpmRatio = Math.max(0.7, physics.rpm / Math.max(500, eng.idleRpm));
-    const targetSweep = activeBankKey === 'screamer' ? Math.pow(rpmRatio, 0.92) : Math.pow(rpmRatio, 0.72);
+    // Normalized continuous sweep guarantees F1 cars (4.2k->19k) sweep cleanly upward across all 4 screamer bands!
+    const targetSweep =
+      activeBankKey === 'screamer'
+        ? 1.0 + rpmNorm * 6.8
+        : 1.0 + rpmNorm * 1.45;
 
     if (this.customLayer) {
       const rate = Math.max(0.4, Math.min(4.0, Math.pow(rpmRatio, 0.75) * geoPitch));
