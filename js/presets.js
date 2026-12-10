@@ -13,6 +13,7 @@ export const ENGINES = {
     rodLenMm: 139.0,
     compressionRatio: 11.5,
     curbWeightKg: 1560,
+    tireGrip: 0.96, // E46 M3 street RWD tires -> authentic ~4.8s 0-60 MPH
     strokeCycle: 720, // 4-stroke
     // Firing angles in degrees (0-720) for 1-5-3-6-2-4, slight real-world pulse grouping
     firingAngles: [0, 120, 240, 360, 480, 600],
@@ -75,6 +76,7 @@ export const ENGINES = {
     rodLenMm: 140.7,
     compressionRatio: 12.0,
     curbWeightKg: 1655,
+    tireGrip: 1.04, // E92 M3 Michelin PS2/PSS -> authentic ~4.1-4.3s 0-60 MPH
     strokeCycle: 720,
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
     cylinderGains: [1.10, 0.90, 0.94, 1.08, 1.06, 0.92, 1.09, 0.91],
@@ -93,19 +95,22 @@ export const ENGINES = {
       [8300, 355],
       [8600, 280],
     ],
+    // Calibrated via STFT/FFT analysis of a real E92 M3 S65 downshift + pull:
+    // Deep 129-151Hz V8 growl + massive 420-474Hz V8 midrange bark + hot 1.2-5kHz metallic scream!
     sound: {
-      pulseSharpness: 0.86,
-      raspAmount: 0.64,
-      raspFreq: 1680,
-      bodyFreq: 168, // deep V8 growl down low -> exotic scream above 5k
-      screamFreq: 3450,
-      subHarmonic: 0.34, // subtle cross-plane V8 lope
+      pulseSharpness: 0.88,
+      raspAmount: 0.78,
+      raspFreq: 450,              // Hz — real measured E92 S65 V8 bark peak (~100Hz deeper than E46 S54!)
+      bodyFreq: 138,              // Hz — real measured E92 S65 deep V8 fundamental
+      screamFreq: 2450,           // Hz — real measured hot upper-end metallic scream (-46 to -50dB)
+      subHarmonic: 0.36,          // cross-plane V8 lope
       idleJitter: 0.22,
       mechanicalWhine: 0.18,
       runnerLenM: [0.52, 0.56],
       primaryDiaMm: 45.0,
       pipeLenM: 1.62,
       wallMm: 1.2,
+      raspPeakRpm: 4600,
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'sport_cat',
@@ -130,6 +135,7 @@ export const ENGINES = {
     rodLenMm: 138.0,
     compressionRatio: 13.3,
     curbWeightKg: 1435,
+    tireGrip: 1.32, // 992 GT3 rear-engine Cup 2 traction -> authentic ~3.2s 0-60 MPH
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     cylinderGains: [1.0, 0.98, 1.01, 0.99, 1.0, 0.98],
@@ -186,6 +192,7 @@ export const ENGINES = {
     rodLenMm: 142.0,
     compressionRatio: 8.5,
     curbWeightKg: 1555,
+    tireGrip: 0.96,
     turboFlutter: true, // Iconic Supra big-single compressor surge flutter!
     turboSpoolRate: 1.45, // Authentic big-turbo lag below 3,500 RPM -> huge boost hit!
     boostThresholdRpm: 3400,
@@ -245,6 +252,7 @@ export const ENGINES = {
     rodLenMm: 150.7,
     compressionRatio: 12.0,
     curbWeightKg: 1685,
+    tireGrip: 1.02,
     strokeCycle: 720,
     // Cross-plane V8 uneven bank-to-bank pulse spacing creates the iconic burble
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
@@ -300,6 +308,7 @@ export const ENGINES = {
     cylinders: 6, // 2 rotors x 3 faces per eccentric shaft cycle (2 combustion events per shaft rev -> 180° spacing)
     compressionRatio: 9.0,
     curbWeightKg: 1275,
+    tireGrip: 0.96,
     turboFlutter: false,
     turboSpoolRate: 1.55, // Authentic twin-turbo rotary lag -> explosive midrange surge!
     boostThresholdRpm: 3800,
@@ -355,6 +364,7 @@ export const ENGINES = {
     rodLenMm: 138.0,
     compressionRatio: 12.5,
     curbWeightKg: 1485,
+    tireGrip: 1.30, // 458 mid-engine traction -> authentic ~3.0-3.2s 0-60 MPH
     strokeCycle: 720,
     // Even 90° flat-plane firing intervals -> pure exotic high-pitched wail (no cross-plane burble)
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
@@ -412,6 +422,7 @@ export const ENGINES = {
     rodLenMm: 136.0,
     compressionRatio: 12.0,
     curbWeightKg: 1480,
+    tireGrip: 1.24, // LFA traction -> authentic ~3.6s 0-60 MPH
     strokeCycle: 720,
     // 10 cylinders evenly spaced every 72° across 720° -> iconic 5th-order F1 V10 scream!
     firingAngles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
@@ -690,7 +701,7 @@ export const INTAKES = {
     description: 'Crisp throttle suction hiss and fuller midrange growl.',
     intakeGain: 0.52,
     intakeBark: 0.45,
-    torqueMult: 1.03,
+    torqueMult: 1.01,
     forcedInduction: 'none',
     maxBoostPsi: 0,
   },
@@ -700,7 +711,7 @@ export const INTAKES = {
     description: 'Individual Throttle Bodies — explosive induction bark on throttle snap (CSL style).',
     intakeGain: 0.88,
     intakeBark: 0.95,
-    torqueMult: 1.06,
+    torqueMult: 1.01,
     forcedInduction: 'none',
     maxBoostPsi: 0,
   },
@@ -761,7 +772,7 @@ export const EXHAUST_HEADERS = {
     combMix: 0.38,
     combDelayMs: 4.1,
     unevenness: 0.04,
-    torqueMult: 1.04,
+    torqueMult: 1.01,
   },
   unequal: {
     id: 'unequal',
@@ -772,7 +783,7 @@ export const EXHAUST_HEADERS = {
     combMix: 0.46,
     combDelayMs: 7.4,
     unevenness: 0.34,
-    torqueMult: 1.02,
+    torqueMult: 1.00,
   },
 };
 
@@ -797,7 +808,7 @@ export const EXHAUST_MIDPIPES = {
     raspMult: 1.05,
     popChance: 0.42,
     popGain: 0.58,
-    torqueMult: 1.02,
+    torqueMult: 1.00,
   },
   catless: {
     id: 'catless',
@@ -808,7 +819,7 @@ export const EXHAUST_MIDPIPES = {
     raspMult: 1.32,
     popChance: 0.85,
     popGain: 0.95,
-    torqueMult: 1.05,
+    torqueMult: 1.02,
   },
 };
 

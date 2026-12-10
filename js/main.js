@@ -44,9 +44,6 @@ const blipBtn = document.getElementById('blipBtn');
 const demoPullBtn = document.getElementById('demoPullBtn');
 const resetBtn = document.getElementById('resetBtn');
 const audioModeBtn = document.getElementById('audioModeBtn');
-const customWavInput = document.getElementById('customWavInput');
-const customWavLabel = document.getElementById('customWavLabel');
-const clearWavBtn = document.getElementById('clearWavBtn');
 const e2eCamBtn = document.getElementById('e2eCamBtn');
 const toggleBodyBtn = document.getElementById('toggleBodyBtn');
 const muteBtn = document.getElementById('muteBtn');
@@ -585,29 +582,6 @@ function initControls() {
           ? 'Audio: WASM 1D Gas'
           : 'Audio: Pure Synth';
     saveSettings();
-  });
-
-  customWavInput.addEventListener('change', async () => {
-    const file = customWavInput.files && customWavInput.files[0];
-    if (!file) return;
-    try {
-      const name = await sound.loadCustomSample(file);
-      audioStarted = true;
-      physics.running = true;
-      updateIgnitionUI();
-      audioModeBtn.textContent = 'Audio: Real Samples';
-      customWavLabel.textContent = name.length > 14 ? `${name.slice(0, 12)}…` : name;
-      clearWavBtn.style.display = 'inline-flex';
-    } catch (err) {
-      console.error('Failed to decode custom audio file:', err);
-    }
-    customWavInput.value = '';
-  });
-
-  clearWavBtn.addEventListener('click', () => {
-    sound.clearCustomSample();
-    customWavLabel.textContent = 'Load .WAV';
-    clearWavBtn.style.display = 'none';
   });
 
   e2eCamBtn.addEventListener('click', () => {

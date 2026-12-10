@@ -548,8 +548,8 @@ export class DrivetrainPhysics {
       const engineAngularAccel = (netEngineTorque - clutchTorque) / engineInertia;
       this.rpm += ((engineAngularAccel * 60) / (2 * Math.PI)) * clampedDt;
 
-      // Wheel drive force
-      const wheelTorque = clutchTorque * totalRatio * 0.9; // 10% drivetrain loss
+      // Wheel drive force (real RWD driveline + rotating tire/gear inertia ~14% loss)
+      const wheelTorque = clutchTorque * totalRatio * 0.86;
       const driveForce = (wheelTorque / WHEEL_RADIUS_M) * (this.gear === -1 ? -1 : 1);
 
       this._stepVehicleCoast(clampedDt, driveForce);
