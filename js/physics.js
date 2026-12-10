@@ -291,7 +291,8 @@ export class DrivetrainPhysics {
     this.demoPullPhase = 'launch';
     this.speedMps = 0;
     this.gear = 1;
-    this.rpm = Math.max(this.engine.idleRpm + 1400, 2800);
+    const launchFrac = this.engine.launchRpmFrac || 0.36;
+    this.rpm = Math.max(this.engine.idleRpm + 1400, Math.round(this.engine.redlineRpm * launchFrac));
     this.brake = 0;
   }
 
@@ -379,9 +380,11 @@ export class DrivetrainPhysics {
       this.limiterPhase = 0;
     }
 
-    // Turbo / Supercharger boost simulation (with real turbo shaft inertia & wastegate control)
+    // Turbo / Supercharger boost simulation (with real big-turbo lag on 2JZ/13B & 2JZ-only flutter!)
     if (intake.forcedInduction === 'turbo') {
-      const exhaustFlow = (this.rpm / eng.redlineRpm) * (0.18 + 0.82 * commandedThrottle);
+      const threshRpm = eng.boostThresholdRpm || 2200;
+      const rpmOverThresh = Math.max(0, (this.rpm - threshRpm * 0.55) / Math.max(1200, eng.redlineRpm - threshRpm * 0.55));
+      const exhaustFlow = Math.pow(rpmOverThresh, 1.35) * (0.14 + 0.86 * commandedThrottle);
       const isF1Mguh = intake.id === 'f1_turbo';
       const wgTarget = intake.wastegatePsi || intake.maxBoostPsi;
 
@@ -389,51 +392,53 @@ export class DrivetrainPhysics {
       const wgErr = this.boostPsi - (wgTarget - 1.8);
       this.wastegateOpen = commandedThrottle > 0.25 ? Math.max(0, Math.min(1, wgErr / 2.2)) : 0;
 
-      // Turbo shaft rotational dynamics (12,000 idle -> 140,000 RPM full spool)
+      // Turbo shaft rotational dynamics (big-turbo lag on 2JZ & 13B: slow spool below threshold, hard hit above!)
       const effectiveExhaust = exhaustFlow * (1 - 0.58 * this.wastegateOpen);
       const targetShaftRpm = 14000 + effectiveExhaust * 126000;
-      const spoolRate = isF1Mguh ? 9.5 : targetShaftRpm > this.turboRpm ? 3.8 : 6.2;
+      const customSpoolUp = eng.turboSpoolRate || 3.4;
+      const spoolRate = isF1Mguh
+        ? 10.5
+        : targetShaftRpm > this.turboRpm
+          ? customSpoolUp * (this.rpm < threshRpm ? 0.55 : 1.0)
+          : 5.5;
       this.turboRpm += (targetShaftRpm - this.turboRpm) * Math.min(1, spoolRate * clampedDt);
 
-      // Compressor pressure ratio grows roughly quadratically with shaft speed
-      const shaftNorm = Math.max(0, (this.turboRpm - 18000) / 118000);
-      const compressorPsi = Math.pow(shaftNorm, 1.55) * (intake.maxBoostPsi + 2.5);
+      // Compressor pressure ratio grows steeply once turbo shaft crosses spool threshold
+      const shaftNorm = Math.max(0, (this.turboRpm - 26000) / 110000);
+      const compressorPsi = Math.pow(shaftNorm, 1.85) * (intake.maxBoostPsi + 3.0);
       const targetBoost =
         commandedThrottle > 0.14
           ? Math.min(intake.maxBoostPsi, -3.5 * (1 - commandedThrottle) + compressorPsi)
           : -10.0 + (this.rpm / eng.redlineRpm) * 1.8;
-      this.boostPsi += (targetBoost - this.boostPsi) * Math.min(1, 14 * clampedDt);
+      this.boostPsi += (targetBoost - this.boostPsi) * Math.min(1, 12 * clampedDt);
 
-      // Track peak boost built while on throttle so even smooth keyboard/pedal lift triggers realistic turbo flutter
+      // Track peak boost built while on throttle
       if (commandedThrottle > 0.30) {
         this.peakBoostSinceThrottle = Math.max(this.peakBoostSinceThrottle, this.boostPsi);
-        // Getting back on the gas opens the throttle plate -> immediately cancels any ongoing BOV flutter!
         if (this.throttle > 0.25 && this.prevThrottle <= 0.25) {
           this.events.push({ type: 'bovCancel' });
         }
       }
       this.bovCooldown = Math.max(0, this.bovCooldown - clampedDt);
 
-      // Blow-off valve / Compressor Surge Turbo Flutter ("stututu") scaled strictly by actual boost built
+      // Iconic Compressor Surge Turbo Flutter ("stututu") ONLY on engines with turboFlutter: true (Supra 2JZ-GTE)!
       const liftedOff =
         this.throttle < 0.14 &&
-        this.peakBoostSinceThrottle > 2.8 &&
+        this.peakBoostSinceThrottle > 3.0 &&
         this.prevThrottle >= 0.10;
-      if (liftedOff && this.bovCooldown <= 0) {
+      if (eng.turboFlutter && liftedOff && this.bovCooldown <= 0) {
         const peakPsi = Math.max(this.boostPsi, this.peakBoostSinceThrottle);
-        // Linear/quadratic scaling: low boost (3-5 PSI) = quiet 1-2 pulse puff; high boost (14+ PSI) = full flutter!
-        const boostNorm = Math.max(0, Math.min(1, (peakPsi - 2.2) / Math.max(8, intake.maxBoostPsi * 0.78)));
+        const boostNorm = Math.max(0, Math.min(1, (peakPsi - 2.5) / Math.max(8, intake.maxBoostPsi * 0.78)));
         this.events.push({
           type: 'bovFlutter',
           intensity: 0.12 + boostNorm * 0.88,
-          duration: 0.22 + boostNorm * 0.55,
+          duration: 0.22 + boostNorm * 0.52,
         });
         this.boostPsi *= 0.28;
-        this.turboRpm *= 0.80;
+        this.turboRpm *= 0.78;
         this.peakBoostSinceThrottle = 0;
         this.bovCooldown = 0.75;
       } else if (this.throttle < 0.14) {
-        // Decay peak boost if coasting so spamming throttle without building boost never spams flutter
         this.peakBoostSinceThrottle = Math.max(0, this.peakBoostSinceThrottle - clampedDt * 18);
       }
     } else if (intake.forcedInduction === 'supercharger') {
@@ -459,9 +464,10 @@ export class DrivetrainPhysics {
     const baseTorque = this.interpolateTorque(this.rpm);
     const modMult =
       intake.torqueMult * this.headers.torqueMult * this.midpipe.torqueMult;
+    // Stronger torque surge when turbo actually spools (makes big turbo lag feel authentic!)
     const boostFactor =
       intake.forcedInduction === 'turbo'
-        ? 0.82 + 0.35 * Math.max(0, this.boostPsi / Math.max(1, intake.maxBoostPsi))
+        ? 0.62 + 0.58 * Math.max(0, this.boostPsi / Math.max(1, intake.maxBoostPsi))
         : 1.0;
 
     let combustionTorque = 0;
@@ -492,14 +498,18 @@ export class DrivetrainPhysics {
     const totalRatio = Math.abs(gearRatio) * this.config.finalDrive;
     const engineInertia = eng.inertia * flywheel.inertiaMult;
 
-    // Auto-clutch slip near idle in gear so the car launches smoothly like a real driver
+    // Auto-clutch slip near idle in gear so the car launches smoothly (higher slip ceiling for high-RPM F1 launch!)
     let clutchEngagement = 1 - effectiveClutch;
+    const isF1 = eng.id.startsWith('f1_');
     if (this.config.autoClutch && this.gear !== 0 && !this.shifting) {
       if (this.brake > 0.2 && this.speedMps < 2.0) {
         clutchEngagement = 0;
-      } else if (this.speedMps < 4.5 && this.rpm < eng.idleRpm + 750) {
+      } else if (!isF1 && this.speedMps < 4.5 && this.rpm < eng.idleRpm + 750) {
         const launchSlip = Math.max(0, Math.min(1, (this.rpm - eng.idleRpm) / 900));
         clutchEngagement = Math.min(clutchEngagement, Math.max(0.15, launchSlip * commandedThrottle * 1.4));
+      } else if (isF1 && this.speedMps < 14.0 && commandedThrottle > 0.5) {
+        // F1 launch control slips clutch cleanly at 11k+ RPM for blistering ~2.2s 0-60!
+        clutchEngagement = Math.min(clutchEngagement, 0.72 + (this.speedMps / 14.0) * 0.28);
       }
     }
 
@@ -519,11 +529,18 @@ export class DrivetrainPhysics {
       const rpmDiff = this.rpm - transInputRpm;
 
       // Clutch torque transfer (proportional to slip + clamping force)
+      // On F1 launch control (when wheels are still catching up to high-RPM powerband), modulate clutch slip
+      // so the engine stays in its powerband instead of bogging down to 2,000 RPM!
       const maxClutchTorque = 780 * clutchEngagement;
-      const clutchTorque = Math.max(
+      let clutchTorque = Math.max(
         -maxClutchTorque,
         Math.min(maxClutchTorque, rpmDiff * 0.42 * clutchEngagement + netEngineTorque * clutchEngagement)
       );
+      if (isF1 && this.gear === 1 && transInputRpm < eng.redlineRpm * 0.58 && commandedThrottle > 0.45) {
+        // Modulate clutch to hold engine near 12,000+ RPM while transmitting full engine torque to the slicks!
+        const holdTorque = Math.max(0, netEngineTorque * 0.96 + (this.rpm - eng.redlineRpm * 0.62) * 0.08);
+        clutchTorque = Math.max(0, Math.min(maxClutchTorque, holdTorque));
+      }
 
       // Update engine RPM
       const engineAngularAccel = (netEngineTorque - clutchTorque) / engineInertia;
@@ -656,10 +673,11 @@ export class DrivetrainPhysics {
     this.downforceN = q * effCl * aero.frontalArea;
     this.aeroPowerHp = (this.aeroDragN * speedAbs) / 745.7;
 
-    // Tire normal load increases with downforce -> higher grip, slightly higher rolling resistance
+    // Tire normal load increases with downforce -> higher grip (2.2g on F1 slicks, 1.15g on street/track tires)
     const vehicleMass = this.engine.curbWeightKg || VEHICLE_MASS_KG;
     const normalForce = vehicleMass * GRAVITY + this.downforceN;
-    const maxTireForce = normalForce * 1.12; // sticky performance tires
+    const tireGrip = this.engine.tireGrip || 1.15;
+    const maxTireForce = normalForce * tireGrip;
     const clampedDriveForce = Math.max(-maxTireForce, Math.min(maxTireForce, driveForce));
 
     const aeroDrag = this.aeroDragN * dir;
@@ -683,7 +701,7 @@ export class DrivetrainPhysics {
   _stepDemoPull(dt) {
     const eng = this.engine;
     if (this.demoPullPhase === 'launch') {
-      this.throttle = Math.min(1, this.throttle + dt * 2.5);
+      this.throttle = Math.min(1, this.throttle + dt * 6.5);
       if (this.rpm >= eng.redlineRpm * 0.94 && !this.shifting) {
         if (this.gear < Math.min(4, this.getMaxGear())) {
           this.shiftUp();

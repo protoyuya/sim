@@ -283,13 +283,18 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
     p.turbEnv = 0.95 + load * 0.85;
     p.bank = cylIndex & 1;
 
-    // Fast valve-opening pressure rise (~0.2-0.5ms), crisp blowdown decay + slightly slower negative scavenging trough
-    const attackSec = Math.max(0.00016, 0.0005 * (1.2 - sharpness * 0.5) * (1 - rpmNorm * 0.4));
+    // Fast valve-opening pressure rise & firing-rate-capped decay so 19,000 RPM F1 V10 NEVER phase-cancels!
+    const eventsPerRev = (this.cfg.firingAngles.length * 360) / (this.cfg.strokeCycle || 720);
+    const firingHz = Math.max(15, (this.cur.rpm / 60) * eventsPerRev);
+    const maxPulseSec = 0.42 / firingHz;
+
+    const attackSec = Math.min(maxPulseSec * 0.25, Math.max(0.00012, 0.0005 * (1.2 - sharpness * 0.5) * (1 - rpmNorm * 0.4)));
     p.attackRate = 1 - Math.exp(-1 / (attackSec * sampleRate));
 
-    const decaySec = Math.max(0.0012, 0.0085 * (1 - rpmNorm * 0.58) * (1.25 - sharpness * 0.48) * decayJitter);
+    const baseDecay = Math.max(0.00045, 0.0085 * (1 - rpmNorm * 0.58) * (1.25 - sharpness * 0.48) * decayJitter);
+    const decaySec = Math.min(baseDecay, maxPulseSec);
     p.decayRate = Math.exp(-1 / (decaySec * sampleRate));
-    p.scavRate = Math.exp(-1 / (decaySec * 2.1 * sampleRate));
+    p.scavRate = Math.exp(-1 / (Math.min(decaySec * 1.85, maxPulseSec * 1.45) * sampleRate));
   }
 
   process(inputs, outputs) {

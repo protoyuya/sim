@@ -196,6 +196,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel {
@@ -203,6 +205,9 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 13px 15px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .panel-header {
@@ -830,26 +835,62 @@ kbd {
 }
 
 @media (max-width: 720px) {
+  .app-shell {
+    padding: 10px 10px 20px;
+    gap: 10px;
+  }
+  .top-bar {
+    padding: 10px 12px;
+  }
+  .top-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .btn {
+    min-height: 38px;
+    padding: 8px 11px;
+  }
   .perf-bar {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .listener-btn-row {
     grid-template-columns: repeat(2, 1fr);
   }
   .comb-metrics {
     grid-template-columns: repeat(2, 1fr);
   }
-  .ecu-controls {
+  .aero-metrics {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ecu-controls,
+  .split-fields {
     grid-template-columns: 1fr;
+  }
+  .pedal-track {
+    height: 175px;
+  }
+  .scene3d-container {
+    height: 230px;
+    touch-action: none;
+  }
+  .shift-lights {
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .shift-led {
+    width: 16px;
   }
 }
 
 @media (max-width: 1024px) {
   .workspace {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
   .gauges-row,
   .controls-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
