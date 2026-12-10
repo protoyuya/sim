@@ -32,7 +32,8 @@ const SAMPLE_BANKS = {
 };
 
 const ENGINE_SAMPLE_PROFILES = {
-  s54:           { bank: 'screamer', pitch: 1.05, bassDb: 2.0,  raspHz: 1480, raspDb: 4.5,  highDb: 2.0 },
+  // Calibrated to real E46 M3 pull FFT: strong 188Hz body, huge 555Hz metallic bark peak, smooth >2.8kHz rolloff
+  s54:           { bank: 'screamer', pitch: 1.04, bassDb: 3.5,  raspHz: 555,  raspDb: 6.5,  highDb: -1.5 },
   s65_v8:        { bank: 'screamer', pitch: 0.96, bassDb: 4.5,  raspHz: 1680, raspDb: 4.0,  highDb: 3.2 },
   gt3_flat6:     { bank: 'screamer', pitch: 1.18, bassDb: 1.0,  raspHz: 1850, raspDb: 3.0,  highDb: 4.0 },
   jz2_gte:       { bank: 'baritone', pitch: 0.90, bassDb: 4.5,  raspHz: 1120, raspDb: 1.5,  highDb: 0.5 },

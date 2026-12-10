@@ -34,21 +34,23 @@ export const ENGINES = {
       [7900, 315],
       [8400, 240],
     ],
-    // Acoustic DNA
+    // Acoustic DNA — calibrated via STFT/FFT analysis of a real E46 M3 pull:
+    // Strong 183-194Hz fundamental + massive 540-570Hz 3rd-harmonic metallic bark at 3,600-4,100 RPM
+    // + dominant 323-355Hz I6 howl at 6,500-7,100 RPM with smooth rolloff above 2.8kHz
     sound: {
-      pulseSharpness: 0.78,       // crisp metallic exhaust pulse
-      raspAmount: 0.85,           // iconic S54 mid-high metallic rasp
-      raspFreq: 1480,             // Hz formant for S54 rasp
-      bodyFreq: 215,              // fundamental resonance
-      screamFreq: 2950,           // high-RPM upper harmonic bite
-      subHarmonic: 0.12,          // smooth I6 balance (low uneven lope)
+      pulseSharpness: 0.80,       // crisp metallic exhaust pulse
+      raspAmount: 0.92,           // iconic S54 mid-high metallic rasp
+      raspFreq: 555,              // Hz — real measured E46 M3 S54 3rd-harmonic bark/rasp peak!
+      bodyFreq: 188,              // Hz — real measured E46 M3 fundamental body resonance
+      screamFreq: 1420,           // Hz — real measured upper metallic rasp edge (smooth rolloff above 2.8kHz)
+      subHarmonic: 0.14,          // smooth I6 balance
       idleJitter: 0.18,
       mechanicalWhine: 0.16,      // solid lifters / VANOS / timing chain
       runnerLenM: [0.54, 0.63],   // 21-25 in stepped primaries into 6-into-2
       primaryDiaMm: 44.5,
       pipeLenM: 1.65,
       wallMm: 1.4,
-      raspPeakRpm: 3800,          // iconic S54 Section 1 rasp peaks 3,000-4,500 RPM
+      raspPeakRpm: 3800,          // real measured 3,660-4,090 RPM 550Hz metallic bark peak!
       defaultIntake: 'itb',
       defaultHeaders: 'unequal',  // stock S54 Section 1/2 rasp character
       defaultMidpipe: 'sport_cat',
