@@ -15,7 +15,7 @@ const SAMPLE_BANKS = {
     ],
     centers: [0.06, 0.22, 0.40, 0.58, 0.78, 0.98],
     nativePitch: [1.0, 1.36, 1.45, 1.57, 1.65, 1.73],
-    bandWidth: 0.24,
+    bandWidth: 0.21,
   },
   screamer: {
     urls: [
@@ -27,14 +27,15 @@ const SAMPLE_BANKS = {
     // Exact FFT-measured fundamentals from tools/analyze_engine.py: 32.3, 64.6, 118.4, 247.6 Hz!
     centers: [0.05, 0.30, 0.62, 0.95],
     nativePitch: [1.0, 2.0, 3.66, 7.66],
-    bandWidth: 0.36,
+    bandWidth: 0.27,
   },
 };
 
 const ENGINE_SAMPLE_PROFILES = {
   // Calibrated to real E46 M3 pull FFT: strong 188Hz body, huge 555Hz metallic bark peak, smooth >2.8kHz rolloff
   s54:           { bank: 'screamer', pitch: 1.04, bassDb: 3.5,  raspHz: 555,  raspDb: 6.5,  highDb: -1.5 },
-  s65_v8:        { bank: 'screamer', pitch: 0.96, bassDb: 4.5,  raspHz: 1680, raspDb: 4.0,  highDb: 3.2 },
+  // Calibrated to real E92 M3 S65 pull FFT: deep 138Hz V8 growl, massive 450Hz bark, hot metallic top-end!
+  s65_v8:        { bank: 'screamer', pitch: 0.94, bassDb: 5.5,  raspHz: 450,  raspDb: 6.2,  highDb: 4.5 },
   gt3_flat6:     { bank: 'screamer', pitch: 1.18, bassDb: 1.0,  raspHz: 1850, raspDb: 3.0,  highDb: 4.0 },
   jz2_gte:       { bank: 'baritone', pitch: 0.90, bassDb: 4.5,  raspHz: 1120, raspDb: 1.5,  highDb: 0.5 },
   coyote_v8:     { bank: 'baritone', pitch: 0.78, bassDb: 6.5,  raspHz: 960,  raspDb: 2.5,  highDb: 1.0 },
@@ -66,8 +67,7 @@ export class SampleEngine {
     this.enabled = true;
 
     this.banks = { baritone: [], screamer: [] };
-    this.customLayer = null;
-    this.customSampleName = null;
+    this.flutterPhase = 0;
 
     this.busGain = this.ctx.createGain();
     this.busGain.gain.value = 0;
@@ -275,27 +275,22 @@ export class SampleEngine {
         ? 1.0 + rpmNorm * 6.8
         : 1.0 + rpmNorm * 1.45;
 
-    if (this.customLayer) {
-      const rate = Math.max(0.4, Math.min(4.0, Math.pow(rpmRatio, 0.75) * geoPitch));
-      this.customLayer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
-      this.customLayer.gain.gain.setTargetAtTime(0.95, t, 0.02);
-      for (const layers of Object.values(this.banks)) {
-        for (const layer of layers) layer.gain.gain.setTargetAtTime(0, t, 0.02);
-      }
-    } else {
-      for (const [bankKey, layers] of Object.entries(this.banks)) {
-        const isActiveBank = bankKey === activeBankKey;
-        for (const layer of layers) {
-          if (!isActiveBank) {
-            layer.gain.gain.setTargetAtTime(0, t, 0.025);
-            continue;
-          }
-          const dist = Math.abs(rpmNorm - layer.center);
-          const weight = dist < layer.bandWidth ? Math.cos((dist / layer.bandWidth) * (Math.PI * 0.5)) : 0;
-          const rate = Math.max(0.45, Math.min(4.0, (enginePitch * targetSweep) / layer.nativePitch));
-          layer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
-          layer.gain.gain.setTargetAtTime(weight * 0.85, t, 0.018);
+    // Subtle organic combustion micro-flutter (±0.35%) breaks up sterile video-game looping!
+    this.flutterPhase += 0.19;
+    const organicFlutter = 1.0 + Math.sin(this.flutterPhase) * 0.0035 * (1.2 - rpmNorm * 0.5);
+
+    for (const [bankKey, layers] of Object.entries(this.banks)) {
+      const isActiveBank = bankKey === activeBankKey;
+      for (const layer of layers) {
+        if (!isActiveBank) {
+          layer.gain.gain.setTargetAtTime(0, t, 0.025);
+          continue;
         }
+        const dist = Math.abs(rpmNorm - layer.center);
+        const weight = dist < layer.bandWidth ? Math.cos((dist / layer.bandWidth) * (Math.PI * 0.5)) : 0;
+        const rate = Math.max(0.45, Math.min(3.6, ((enginePitch * targetSweep) / layer.nativePitch) * organicFlutter));
+        layer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
+        layer.gain.gain.setTargetAtTime(weight * 0.85, t, 0.018);
       }
     }
 

@@ -259,49 +259,39 @@ export class CarScene3D {
     };
 
     if (isF1) {
-      addGhostBox(0.72, 0.38, 3.9, 0, 0.44, 0.05);
-      addGhostBox(1.85, 0.06, 0.42, 0, 0.20, 2.05);
-      addGhostBox(1.15, 0.08, 0.36, 0, 0.96, -1.82);
+      // Sculpted Formula 1 open-wheel chassis (nosecone + sidepods + airbox + wings)
+      addGhostBox(0.62, 0.34, 3.85, 0, 0.40, 0.1);
+      addGhostBox(1.36, 0.30, 1.45, 0, 0.38, -0.35); // sidepods
+      addGhostBox(0.32, 0.32, 0.85, 0, 0.72, -0.35); // engine cover / airbox
+      addGhostBox(1.88, 0.06, 0.42, 0, 0.18, 2.05);  // front wing
+      addGhostBox(1.18, 0.08, 0.36, 0, 0.96, -1.82); // rear wing
 
-      // 4 Semi-translucent F1 Wheels
       const wheelCoords = [
-        [-0.92, 0.34, 1.32],
-        [0.92, 0.34, 1.32],
-        [-0.92, 0.34, -1.32],
-        [0.92, 0.34, -1.32],
+        [-0.94, 0.34, 1.38],
+        [0.94, 0.34, 1.38],
+        [-0.94, 0.34, -1.32],
+        [0.94, 0.34, -1.32],
       ];
       for (const [wx, wy, wz] of wheelCoords) {
         const wGroup = new THREE.Group();
         wGroup.position.set(wx, wy, wz);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20), wheelMat);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.32, 20), wheelMat);
         tire.rotation.z = Math.PI / 2;
         wGroup.add(tire);
-        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.05), darkMetalMat);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.4, 0.05), darkMetalMat);
         wGroup.add(rim);
         this.bodyShellGroup.add(wGroup);
         this.wheels.push(wGroup);
       }
-    } else if (this.glbCarTemplate) {
-      // Real 3D Sports Car .glb Mesh rendered with sleek Semi-Translucent X-Ray body panels
-      // so the animated engine, gearbox, driveshaft & full exhaust remain crystal clear inside!
+    } else if (eng.id === 'ferrari_f136' && this.glbCarTemplate) {
+      // Real Ferrari 458 Italia .glb 3D model ONLY when Ferrari 458 is selected!
       const carModel = this.glbCarTemplate.clone(true);
-      carModel.rotation.y = Math.PI; // orient front of car along +Z to match engine & exhaust!
+      carModel.rotation.y = Math.PI;
       carModel.scale.setScalar(0.95);
       carModel.position.set(0, 0.02, -0.05);
 
-      const paintColor =
-        eng.id === 's54' || eng.id === 's65_v8'
-          ? 0x2563eb
-          : eng.id === 'gt3_flat6' || eng.id === 'lexus_lfa_v10'
-            ? 0xe2e8f0
-            : eng.id === 'ferrari_f136'
-              ? 0xef4444
-              : eng.id === 'jz2_gte'
-                ? 0xf59e0b
-                : 0x38bdf8;
-
       const xrayBodyMat = new THREE.MeshPhysicalMaterial({
-        color: paintColor,
+        color: 0xef4444,
         transparent: true,
         opacity: 0.24,
         roughness: 0.18,
@@ -330,7 +320,6 @@ export class CarScene3D {
             child.material = xrayTrimMat;
           }
         }
-        // Hook real 3D car wheels to spin with vehicle speed!
         const gName = (child.name || '').toLowerCase();
         if (gName === 'wheel_fl' || gName === 'wheel_fr' || gName === 'wheel_rl' || gName === 'wheel_rr') {
           this.wheels.push(child);
@@ -339,22 +328,105 @@ export class CarScene3D {
 
       this.bodyShellGroup.add(carModel);
     } else {
-      addGhostBox(1.78, 0.44, 4.15, 0, 0.48, 0.0);
-      addGhostBox(1.38, 0.42, 1.55, 0, 0.90, -0.25);
+      // Sculpted Car-Specific Semi-Translucent 3D Side-Profile Silhouettes (ExtrudeGeometry with beveled edges!)
+      const CAR_PROFILES = {
+        s54: {
+          color: 0x2563eb, width: 1.66, wing: 'lip',
+          // Classic E46 M3 3-box coupe: long hood, crisp C-pillar, flat trunk deck
+          pts: [[-2.05, 0.24], [-2.02, 0.76], [-1.42, 0.80], [-0.92, 1.24], [0.22, 1.25], [0.85, 0.82], [2.05, 0.70], [2.12, 0.34], [2.02, 0.22]],
+        },
+        s65_v8: {
+          color: 0x3b82f6, width: 1.70, wing: 'lip',
+          // E92 M3 coupe: power-dome hood, sleeker sloped roofline
+          pts: [[-2.10, 0.24], [-2.06, 0.78], [-1.46, 0.82], [-0.88, 1.22], [0.26, 1.24], [0.92, 0.85], [2.10, 0.68], [2.16, 0.32], [2.05, 0.22]],
+        },
+        gt3_flat6: {
+          color: 0xe2e8f0, width: 1.74, wing: 'gt3',
+          // Porsche 911 GT3: iconic low front nose, teardrop sloped rear fastback + swan-neck wing
+          pts: [[-2.08, 0.24], [-2.02, 0.78], [-1.20, 0.96], [-0.35, 1.22], [0.38, 1.18], [0.98, 0.76], [2.02, 0.56], [2.12, 0.30], [2.00, 0.20]],
+        },
+        jz2_gte: {
+          color: 0xf59e0b, width: 1.72, wing: 'supra',
+          // Toyota Supra MK4: long swooping nose, bubble hatch, iconic hoop wing
+          pts: [[-2.10, 0.24], [-2.04, 0.76], [-1.25, 0.86], [-0.55, 1.18], [0.22, 1.18], [0.88, 0.78], [2.08, 0.60], [2.15, 0.30], [2.04, 0.20]],
+        },
+        coyote_v8: {
+          color: 0xef4444, width: 1.78, wing: 'lip',
+          // Ford Mustang GT: long muscular flat hood + fastback deck
+          pts: [[-2.18, 0.26], [-2.12, 0.82], [-1.52, 0.86], [-0.72, 1.24], [0.18, 1.24], [0.76, 0.86], [2.14, 0.78], [2.20, 0.36], [2.08, 0.24]],
+        },
+        rotary_13b: {
+          color: 0xeab308, width: 1.66, wing: 'lip',
+          // Mazda RX-7 FD3S: ultra-low sleek curved sports coupe
+          pts: [[-1.98, 0.22], [-1.92, 0.70], [-1.18, 0.78], [-0.48, 1.12], [0.24, 1.12], [0.86, 0.74], [1.96, 0.54], [2.04, 0.28], [1.92, 0.20]],
+        },
+        lexus_lfa_v10: {
+          color: 0xf8fafc, width: 1.76, wing: 'lip',
+          // Lexus LFA: sharp low wedge supercar nose, rearward cabin
+          pts: [[-2.08, 0.22], [-2.02, 0.76], [-1.35, 0.84], [-0.62, 1.14], [0.16, 1.14], [0.84, 0.76], [2.06, 0.54], [2.14, 0.28], [2.02, 0.20]],
+        },
+      };
+      const prof = CAR_PROFILES[eng.id] || CAR_PROFILES.s54;
+
+      const shape = new THREE.Shape();
+      prof.pts.forEach(([z, y], idx) => {
+        if (idx === 0) shape.moveTo(z, y);
+        else shape.lineTo(z, y);
+      });
+      shape.closePath();
+
+      const extrudeGeo = new THREE.ExtrudeGeometry(shape, {
+        depth: prof.width,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.06,
+        bevelSegments: 3,
+      });
+      // ExtrudeGeometry builds in XY plane along +Z; rotate so profile X->+Z (car length) and extrude depth->X (car width)
+      extrudeGeo.translate(0, 0, -prof.width / 2);
+      extrudeGeo.rotateY(-Math.PI / 2);
+
+      const sculptedMat = new THREE.MeshPhysicalMaterial({
+        color: prof.color,
+        transparent: true,
+        opacity: 0.20,
+        roughness: 0.16,
+        metalness: 0.55,
+        depthWrite: false,
+      });
+      const sculptedMesh = new THREE.Mesh(extrudeGeo, sculptedMat);
+      this.bodyShellGroup.add(sculptedMesh);
+
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(extrudeGeo, 24),
+        new THREE.LineBasicMaterial({ color: prof.color, transparent: true, opacity: 0.38 })
+      );
+      this.bodyShellGroup.add(wire);
+
+      // Car-specific Rear Wing
+      if (prof.wing === 'gt3') {
+        addGhostBox(1.66, 0.05, 0.30, 0, 1.06, -1.88);
+        addGhostBox(0.06, 0.32, 0.16, -0.45, 0.90, -1.84);
+        addGhostBox(0.06, 0.32, 0.16, 0.45, 0.90, -1.84);
+      } else if (prof.wing === 'supra') {
+        addGhostBox(1.62, 0.06, 0.24, 0, 1.00, -1.88);
+        addGhostBox(0.06, 0.24, 0.22, -0.76, 0.86, -1.88);
+        addGhostBox(0.06, 0.24, 0.22, 0.76, 0.86, -1.88);
+      }
 
       const wheelCoords = [
-        [-0.92, 0.34, 1.32],
-        [0.92, 0.34, 1.32],
-        [-0.92, 0.34, -1.32],
-        [0.92, 0.34, -1.32],
+        [-prof.width / 2 - 0.06, 0.34, 1.32],
+        [prof.width / 2 + 0.06, 0.34, 1.32],
+        [-prof.width / 2 - 0.06, 0.34, -1.32],
+        [prof.width / 2 + 0.06, 0.34, -1.32],
       ];
       for (const [wx, wy, wz] of wheelCoords) {
         const wGroup = new THREE.Group();
         wGroup.position.set(wx, wy, wz);
-        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20), wheelMat);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 22), wheelMat);
         tire.rotation.z = Math.PI / 2;
         wGroup.add(tire);
-        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.05), darkMetalMat);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.05), darkMetalMat);
         wGroup.add(rim);
         this.bodyShellGroup.add(wGroup);
         this.wheels.push(wGroup);
