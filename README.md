@@ -19,6 +19,18 @@ An interactive, zero-dependency browser-based car engine, exhaust, transmission,
   - Interactive **Three.js 3D Semi-Translucent E2E Powertrain & Exhaust** view (animated pistons/rods/crankshaft, gearbox, driveshaft, individual headers, catalytic converters, muffler, exhaust gas pulses, and flames).
   - **Tactile Analog Pedals** (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API) + **Measured 0–60 MPH / 0–100 KM/H / 1/4-Mile Timer**.
 
+## Live Demo (GitHub Pages)
+https://protoyuya.github.io/sim/
+
+## Acoustic & WebAssembly Tools
+- **Python FFT Acoustic Analyzer & Loop Slicer** (`tools/analyze_engine.py`):
+  ```bash
+  python3 tools/analyze_engine.py --dir assets/audio --out assets/audio/spectral_profiles.json
+  ```
+- **Rust / WebAssembly 1D FDTD Gas-Dynamics Exhaust Solver** (`wasm-engine/`):
+  - Source in `wasm-engine/src/lib.rs`, compiled binary in `wasm-engine/pkg/gas_dynamics.wasm` (rebuilt via `python3 wasm-engine/build_wasm.py` or `wasm-pack build`).
+  - Select **`Audio: WASM 1D Gas`** in the top bar to run the 32-cell 1D acoustic wave-equation solver directly inside the Web Audio `AudioWorklet`.
+
 ## Running Locally
 ```bash
 python3 -m http.server 8080 --bind 127.0.0.1
