@@ -26,7 +26,7 @@ export class DrivetrainPhysics {
       intakeId: 'itb',
       headersId: 'unequal',
       midpipeId: 'sport_cat',
-      mufflerId: 'sport',
+      mufflerId: 'titanium',
       runnerLenScale: 1.0, // 0.6x to 1.5x primary header runner length
       pipeDiaScale: 1.0,   // 0.8x to 1.3x primary diameter
       transmissionId: 'getrag_420g',
@@ -527,8 +527,9 @@ export class DrivetrainPhysics {
     const rpmNorm = Math.max(0, this.rpm / eng.redlineRpm);
     const compScale = (eng.compressionRatio || 11.0) / 10.5;
     const closedThrottle = Math.max(0, 1 - commandedThrottle * 1.55);
-    const pumpingBrake = (48 + eng.engineBraking * (this.rpm / 100) * 4.4 + rpmNorm * rpmNorm * 135) * compScale * closedThrottle;
-    const mechFriction = (26 + eng.engineBraking * (this.rpm / 100) * 1.45) * (1 - 0.90 * commandedThrottle);
+    // Physically calibrated closed-throttle pumping drag (~0.65s 8k->1k fall on S54, no 4k RPM plummet during shifts!)
+    const pumpingBrake = (22 + eng.engineBraking * (this.rpm / 100) * 1.55 + rpmNorm * rpmNorm * 48) * compScale * closedThrottle;
+    const mechFriction = (14 + eng.engineBraking * (this.rpm / 100) * 0.65) * (1 - 0.90 * commandedThrottle);
     const engineDrag = mechFriction + pumpingBrake;
 
     // Drivetrain coupling & auto-clutch slip near idle in gear (using |speed| so Reverse works accurately too!)

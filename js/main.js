@@ -21,7 +21,7 @@ import { DynoGraphView } from './ui/dyno-graph.js';
 import { TrackMapView } from './ui/track-map.js';
 import { CarScene3D } from './ui/scene-3d.js';
 
-const STORAGE_KEY = 'dyno_engine_sim_settings_v1';
+const STORAGE_KEY = 'dyno_engine_sim_settings_v2';
 
 const physics = new DrivetrainPhysics();
 const trackDriver = new TrackDriver();
@@ -133,7 +133,7 @@ const autoBlipToggle = document.getElementById('autoBlipToggle');
 
 let audioStarted = false;
 let blipTimer = 0;
-let uiMode = 'advanced'; // 'simple' | 'advanced'
+let uiMode = 'simple'; // 'simple' | 'advanced'
 
 function setUiMode(mode, { forceS54 = false } = {}) {
   uiMode = mode === 'simple' ? 'simple' : 'advanced';
@@ -769,6 +769,8 @@ function initControls() {
     }
   });
 
+  setUiMode(uiMode, { forceS54: true });
+  muteBtn.textContent = sound.muted ? '🔇' : '🔊';
   loadSettings();
   syncUIWithConfig();
 }
