@@ -1,30 +1,48 @@
-// 6-Band Real Recorded Engine Sample Resynthesizer (Gran Turismo / Assetto Corsa Style)
-// Features: Dual-layer On-Throttle (Load) vs Off-Throttle (Coast) timbre crossfade + Custom .wav Drop-In Loader
+// Dual-Bank Real Recorded Engine Sample Resynthesizer (Gran Turismo / Assetto Corsa Style)
+// Bank A ("baritone"): 6-band deep baritone loops (loop_0..5.wav) -> V8, 2JZ-GTE, F1 V6 Hybrid
+// Bank B ("screamer"): 4-band wide-range high-harmonic motorsport loops (sr_engine0/1/3/7.wav, 32->248 Hz!) -> S54, GT3, 458, LFA, Rotary, F1 V8/V10/V12
+// Plus: On-Throttle (Load) vs Off-Throttle (Coast) timbre crossfade + Custom .wav Drop-In Loader
 
-const SAMPLE_URLS = [
-  './assets/audio/loop_0.wav',
-  './assets/audio/loop_1.wav',
-  './assets/audio/loop_2.wav',
-  './assets/audio/loop_3.wav',
-  './assets/audio/loop_4.wav',
-  './assets/audio/loop_5.wav',
-];
-
-const BAND_CENTERS = [0.06, 0.22, 0.40, 0.58, 0.78, 0.98];
-const BAND_NATIVE_PITCH = [1.0, 1.36, 1.45, 1.57, 1.65, 1.73];
+const SAMPLE_BANKS = {
+  baritone: {
+    urls: [
+      './assets/audio/loop_0.wav',
+      './assets/audio/loop_1.wav',
+      './assets/audio/loop_2.wav',
+      './assets/audio/loop_3.wav',
+      './assets/audio/loop_4.wav',
+      './assets/audio/loop_5.wav',
+    ],
+    centers: [0.06, 0.22, 0.40, 0.58, 0.78, 0.98],
+    nativePitch: [1.0, 1.36, 1.45, 1.57, 1.65, 1.73],
+    bandWidth: 0.24,
+  },
+  screamer: {
+    urls: [
+      './assets/audio/sr_engine0.wav',
+      './assets/audio/sr_engine1.wav',
+      './assets/audio/sr_engine3.wav',
+      './assets/audio/sr_engine7.wav',
+    ],
+    // Exact FFT-measured fundamentals from tools/analyze_engine.py: 32.3, 64.6, 118.4, 247.6 Hz!
+    centers: [0.05, 0.30, 0.62, 0.95],
+    nativePitch: [1.0, 2.0, 3.66, 7.66],
+    bandWidth: 0.36,
+  },
+};
 
 const ENGINE_SAMPLE_PROFILES = {
-  s54:           { pitch: 1.02, bassDb: 2.0,  raspHz: 1480, raspDb: 5.5,  highDb: 2.5 },
-  gt3_flat6:     { pitch: 1.16, bassDb: 1.0,  raspHz: 1850, raspDb: 3.5,  highDb: 4.5 },
-  jz2_gte:       { pitch: 0.88, bassDb: 4.5,  raspHz: 1120, raspDb: 1.5,  highDb: 0.5 },
-  coyote_v8:     { pitch: 0.78, bassDb: 6.5,  raspHz: 960,  raspDb: 2.5,  highDb: 1.0 },
-  rotary_13b:    { pitch: 1.28, bassDb: -1.0, raspHz: 2100, raspDb: 6.0,  highDb: 4.0 },
-  ferrari_f136:  { pitch: 1.26, bassDb: 0.5,  raspHz: 2050, raspDb: 4.5,  highDb: 5.5 },
-  lexus_lfa_v10: { pitch: 1.38, bassDb: 0.0,  raspHz: 2350, raspDb: 4.8,  highDb: 6.5 },
-  f1_v12_1995:   { pitch: 1.92, bassDb: -3.5, raspHz: 2900, raspDb: 5.5,  highDb: 7.5 },
-  f1_v10_2004:   { pitch: 2.08, bassDb: -4.0, raspHz: 3200, raspDb: 6.5,  highDb: 8.5 },
-  f1_v8_2012:    { pitch: 1.82, bassDb: -2.5, raspHz: 2650, raspDb: 7.0,  highDb: 7.0 },
-  f1_v6_hybrid:  { pitch: 1.48, bassDb: 1.5,  raspHz: 1950, raspDb: 3.0,  highDb: 3.5 },
+  s54:           { bank: 'screamer', pitch: 1.05, bassDb: 2.0,  raspHz: 1480, raspDb: 4.5,  highDb: 2.0 },
+  gt3_flat6:     { bank: 'screamer', pitch: 1.18, bassDb: 1.0,  raspHz: 1850, raspDb: 3.0,  highDb: 4.0 },
+  jz2_gte:       { bank: 'baritone', pitch: 0.90, bassDb: 4.5,  raspHz: 1120, raspDb: 1.5,  highDb: 0.5 },
+  coyote_v8:     { bank: 'baritone', pitch: 0.78, bassDb: 6.5,  raspHz: 960,  raspDb: 2.5,  highDb: 1.0 },
+  rotary_13b:    { bank: 'screamer', pitch: 1.32, bassDb: -1.5, raspHz: 2100, raspDb: 5.0,  highDb: 3.5 },
+  ferrari_f136:  { bank: 'screamer', pitch: 1.28, bassDb: 0.5,  raspHz: 2050, raspDb: 4.0,  highDb: 5.0 },
+  lexus_lfa_v10: { bank: 'screamer', pitch: 1.42, bassDb: 0.0,  raspHz: 2350, raspDb: 4.2,  highDb: 6.0 },
+  f1_v12_1995:   { bank: 'screamer', pitch: 1.95, bassDb: -3.5, raspHz: 2900, raspDb: 4.5,  highDb: 6.5 },
+  f1_v10_2004:   { bank: 'screamer', pitch: 2.15, bassDb: -4.0, raspHz: 3200, raspDb: 5.5,  highDb: 7.5 },
+  f1_v8_2012:    { bank: 'screamer', pitch: 1.85, bassDb: -2.5, raspHz: 2650, raspDb: 6.0,  highDb: 6.0 },
+  f1_v6_hybrid:  { bank: 'baritone', pitch: 1.52, bassDb: 1.5,  raspHz: 1950, raspDb: 3.0,  highDb: 3.5 },
 };
 
 function makeSaturationCurve(amount = 2.2) {
@@ -45,14 +63,14 @@ export class SampleEngine {
     this.loading = false;
     this.enabled = true;
 
-    this.layers = []; // built-in 6-band layers
-    this.customLayer = null; // optional user-dropped custom .wav loop { source, gain, name }
+    this.banks = { baritone: [], screamer: [] };
+    this.customLayer = null;
     this.customSampleName = null;
 
     this.busGain = this.ctx.createGain();
     this.busGain.gain.value = 0;
 
-    // --- ON-THROTTLE (LOAD) TIMBRE CHAIN: saturated, punchy, full-bodied ---
+    // --- ON-THROTTLE (LOAD) TIMBRE CHAIN ---
     this.loadGain = this.ctx.createGain();
     this.loadGain.gain.value = 0.5;
 
@@ -72,7 +90,7 @@ export class SampleEngine {
     this.shaper.curve = makeSaturationCurve(1.8);
     this.shaper.oversample = '2x';
 
-    // --- OFF-THROTTLE (COAST / ENGINE-BRAKING) TIMBRE CHAIN: hollow vacuum overrun ---
+    // --- OFF-THROTTLE (COAST / ENGINE-BRAKING) TIMBRE CHAIN ---
     this.coastGain = this.ctx.createGain();
     this.coastGain.gain.value = 0.5;
 
@@ -98,7 +116,6 @@ export class SampleEngine {
     this.outputNode = this.ctx.createGain();
     this.outputNode.gain.value = 0.85;
 
-    // Wire Load branch
     this.busGain.connect(this.loadGain);
     this.loadGain.connect(this.bassEq);
     this.bassEq.connect(this.raspEq);
@@ -106,7 +123,6 @@ export class SampleEngine {
     this.highEq.connect(this.shaper);
     this.shaper.connect(this.exhaustLp);
 
-    // Wire Coast branch
     this.busGain.connect(this.coastGain);
     this.coastGain.connect(this.coastHp);
     this.coastHp.connect(this.coastRes);
@@ -116,34 +132,47 @@ export class SampleEngine {
     this.exhaustLp.connect(this.outputNode);
   }
 
+  async _loadBank(bankKey) {
+    const def = SAMPLE_BANKS[bankKey];
+    const buffers = await Promise.all(
+      def.urls.map(async (url) => {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+        const arr = await resp.arrayBuffer();
+        return await this.ctx.decodeAudioData(arr);
+      })
+    );
+
+    const layers = [];
+    for (let i = 0; i < buffers.length; i++) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffers[i];
+      src.loop = true;
+      const g = this.ctx.createGain();
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(this.busGain);
+      src.start(0);
+      layers.push({
+        source: src,
+        gain: g,
+        center: def.centers[i],
+        nativePitch: def.nativePitch[i],
+        bandWidth: def.bandWidth,
+      });
+    }
+    this.banks[bankKey] = layers;
+  }
+
   async load() {
     if (this.loaded || this.loading) return this.loaded;
     this.loading = true;
     try {
-      const buffers = await Promise.all(
-        SAMPLE_URLS.map(async (url) => {
-          const resp = await fetch(url);
-          if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
-          const arr = await resp.arrayBuffer();
-          return await this.ctx.decodeAudioData(arr);
-        })
-      );
-
-      for (let i = 0; i < buffers.length; i++) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = buffers[i];
-        src.loop = true;
-        const g = this.ctx.createGain();
-        g.gain.value = 0;
-        src.connect(g);
-        g.connect(this.busGain);
-        src.start(0);
-        this.layers.push({ source: src, gain: g, center: BAND_CENTERS[i] });
-      }
+      await Promise.all([this._loadBank('baritone'), this._loadBank('screamer')]);
       this.loaded = true;
       return true;
     } catch (err) {
-      console.warn('SampleEngine failed to load .wav loops:', err);
+      console.warn('SampleEngine failed to load .wav banks:', err);
       this.loaded = false;
       return false;
     } finally {
@@ -154,7 +183,6 @@ export class SampleEngine {
   async loadCustomAudioFile(file) {
     const arr = await file.arrayBuffer();
     const buffer = await this.ctx.decodeAudioData(arr);
-
     this.clearCustomSample();
 
     const src = this.ctx.createBufferSource();
@@ -225,6 +253,7 @@ export class SampleEngine {
 
     const eng = physics.engine;
     const prof = ENGINE_SAMPLE_PROFILES[physics.config.engineId] || ENGINE_SAMPLE_PROFILES.s54;
+    const activeBankKey = prof.bank || 'screamer';
     const listener = physics.listener;
     const lenScale = physics.config.runnerLenScale || 1.0;
     const diaScale = physics.config.pipeDiaScale || 1.0;
@@ -238,29 +267,33 @@ export class SampleEngine {
     const enginePitch = prof.pitch * geoPitch;
 
     const rpmRatio = Math.max(0.7, physics.rpm / Math.max(500, eng.idleRpm));
-    const targetSweep = Math.pow(rpmRatio, 0.72);
+    const targetSweep = activeBankKey === 'screamer' ? Math.pow(rpmRatio, 0.92) : Math.pow(rpmRatio, 0.72);
 
     if (this.customLayer) {
-      // Custom dropped .wav file takes over cleanly
-      const rate = Math.max(0.4, Math.min(4.0, targetSweep * geoPitch));
+      const rate = Math.max(0.4, Math.min(4.0, Math.pow(rpmRatio, 0.75) * geoPitch));
       this.customLayer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
       this.customLayer.gain.gain.setTargetAtTime(0.95, t, 0.02);
-      for (const layer of this.layers) {
-        layer.gain.gain.setTargetAtTime(0, t, 0.02);
+      for (const layers of Object.values(this.banks)) {
+        for (const layer of layers) layer.gain.gain.setTargetAtTime(0, t, 0.02);
       }
     } else {
-      for (let i = 0; i < this.layers.length; i++) {
-        const layer = this.layers[i];
-        const dist = Math.abs(rpmNorm - layer.center);
-        const bandWidth = 0.24;
-        const weight = dist < bandWidth ? Math.cos((dist / bandWidth) * (Math.PI * 0.5)) : 0;
-        const rate = Math.max(0.45, Math.min(4.0, (enginePitch * targetSweep) / BAND_NATIVE_PITCH[i]));
-        layer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
-        layer.gain.gain.setTargetAtTime(weight * 0.85, t, 0.018);
+      for (const [bankKey, layers] of Object.entries(this.banks)) {
+        const isActiveBank = bankKey === activeBankKey;
+        for (const layer of layers) {
+          if (!isActiveBank) {
+            layer.gain.gain.setTargetAtTime(0, t, 0.025);
+            continue;
+          }
+          const dist = Math.abs(rpmNorm - layer.center);
+          const weight = dist < layer.bandWidth ? Math.cos((dist / layer.bandWidth) * (Math.PI * 0.5)) : 0;
+          const rate = Math.max(0.45, Math.min(4.0, (enginePitch * targetSweep) / layer.nativePitch));
+          layer.source.playbackRate.setTargetAtTime(rate, t, 0.015);
+          layer.gain.gain.setTargetAtTime(weight * 0.85, t, 0.018);
+        }
       }
     }
 
-    // Dual-layer On-Throttle (Load) vs Off-Throttle (Coast / Engine-Braking) smooth timbre crossfade!
+    // Dual-layer On-Throttle (Load) vs Off-Throttle (Coast / Engine-Braking) smooth timbre crossfade
     const loadMix = Math.max(0.15, Math.min(1.0, physics.load * 1.15));
     const coastMix = (1.0 - loadMix) * (0.55 + rpmNorm * 0.45);
     this.loadGain.gain.setTargetAtTime(loadMix, t, 0.02);
