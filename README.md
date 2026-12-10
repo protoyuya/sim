@@ -41,3 +41,4 @@ Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 - `assets/audio/loop_0..5.wav`: Racing car engine loops by `domasx2` (OpenGameArt.org, **CC0 1.0 Public Domain**).
 - `assets/audio/sr_engine0/1/3/7.wav`: Engine audio loops from [Stunt Rally](https://github.com/stuntrally/stuntrally) (**GPLv3**).
 - `assets/models/ferrari.glb`: 3D sports car model from [Three.js Examples](https://github.com/mrdoob/three.js) (**MIT License**).
+- `assets/models/e46_m3.glb`: *2005 BMW M3 GTR* 3D model by [OUTPISTON](https://sketchfab.com/outpiston) on [Sketchfab](https://sketchfab.com/3d-models/2005-bmw-m3-gtr-need-for-speed-most-wanted-8cadca9be9724844b2d207ed521e8cdc) (**CC-BY-NC-SA-4.0**).

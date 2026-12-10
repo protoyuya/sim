@@ -246,13 +246,13 @@ export class DrivetrainPhysics {
     const isUpshift = clamped > this.gear && this.gear > 0;
     const isDownshift = clamped < this.gear && clamped > 0;
 
-    // Downshift Over-Rev Protection (prevents accidental money-shifts into redline!)
-    if (isDownshift && (this.config.autoClutch || this.transmission.type !== 'manual')) {
+    // Over-Rev Protection (prevents accidental money-shifts into redline from any gear OR Neutral while rolling!)
+    if (clamped > 0 && Math.abs(this.speedMps) > 2.0 && (this.config.autoClutch || this.transmission.type !== 'manual')) {
       const targetRatio = Math.abs(this.getGearRatio(clamped));
       const wheelRpm = (Math.abs(this.speedMps) / (2 * Math.PI * WHEEL_RADIUS_M)) * 60;
       const projectedRpm = wheelRpm * targetRatio * this.config.finalDrive;
       if (projectedRpm > this.engine.redlineRpm * 0.96) {
-        // Reject unsafe downshift just like a real PDK / M-DCT / F1 gearbox!
+        // Reject unsafe downshift / neutral-to-low-gear money shift!
         this.events.push({ type: 'shiftClunk', intensity: 0.22 });
         return;
       }
@@ -531,29 +531,30 @@ export class DrivetrainPhysics {
     const mechFriction = (26 + eng.engineBraking * (this.rpm / 100) * 1.45) * (1 - 0.90 * commandedThrottle);
     const engineDrag = mechFriction + pumpingBrake;
 
-    // Slight transient torque scaling during free-rev (manifold filling) so LFA hits 9k in ~0.6s, S54 in ~0.95s
-    const freeRevFactor = this.gear === 0 ? 0.58 : 1.0;
-    const netEngineTorque = combustionTorque * freeRevFactor - engineDrag;
-
-    // Drivetrain coupling
+    // Drivetrain coupling & auto-clutch slip near idle in gear (using |speed| so Reverse works accurately too!)
     const gearRatio = this.getGearRatio(this.gear);
     const totalRatio = Math.abs(gearRatio) * this.config.finalDrive;
     const engineInertia = eng.inertia * flywheel.inertiaMult;
 
-    // Auto-clutch slip near idle in gear so the car launches smoothly (higher slip ceiling for high-RPM F1 launch!)
     let clutchEngagement = 1 - effectiveClutch;
     const isF1 = eng.id.startsWith('f1_');
+    const absSpeedMps = Math.abs(this.speedMps);
     if (this.config.autoClutch && this.gear !== 0 && !this.shifting) {
-      if (this.brake > 0.2 && this.speedMps < 2.0) {
+      if (this.brake > 0.2 && absSpeedMps < 2.0) {
         clutchEngagement = 0;
-      } else if (!isF1 && this.speedMps < 4.5 && this.rpm < eng.idleRpm + 750) {
+      } else if (!isF1 && absSpeedMps < 4.5 && this.rpm < eng.idleRpm + 750) {
         const launchSlip = Math.max(0, Math.min(1, (this.rpm - eng.idleRpm) / 900));
         clutchEngagement = Math.min(clutchEngagement, Math.max(0.15, launchSlip * commandedThrottle * 1.4));
-      } else if (isF1 && this.speedMps < 14.0 && commandedThrottle > 0.5) {
-        // F1 launch control slips clutch cleanly at 11k+ RPM for blistering ~2.2s 0-60!
-        clutchEngagement = Math.min(clutchEngagement, 0.72 + (this.speedMps / 14.0) * 0.28);
+      } else if (isF1 && this.gear === 1 && absSpeedMps < 14.0 && commandedThrottle > 0.5) {
+        // F1 launch control slips clutch cleanly at 11k+ RPM for blistering ~1.9s 0-60!
+        clutchEngagement = Math.min(clutchEngagement, 0.72 + (absSpeedMps / 14.0) * 0.28);
       }
     }
+
+    // Slight transient torque scaling during free-rev (Neutral OR clutch pressed in gear)
+    const isFreeRev = this.gear === 0 || clutchEngagement <= 0.05;
+    const freeRevFactor = isFreeRev ? 0.58 : 1.0;
+    const netEngineTorque = combustionTorque * freeRevFactor - engineDrag;
 
     const prevSpeedMps = this.speedMps;
 
@@ -724,7 +725,9 @@ export class DrivetrainPhysics {
 
     const aeroDrag = this.aeroDragN * dir;
     const rolling = speedAbs > 0.05 ? normalForce * 0.0135 * dir : 0;
-    const brakeForce = speedAbs > 0.05 ? this.brake * 16500 * dir : 0;
+    // Physically accurate ABS-limited braking scaled by tire grip & aero downforce
+    // (~1.0g on street cars, ~1.2g on GT3/458, ~2.2g to 4.5g+ on F1 cars at speed!)
+    const brakeForce = speedAbs > 0.05 ? this.brake * (maxTireForce * 0.98) * dir : 0;
 
     const netForce = clampedDriveForce - aeroDrag - rolling - brakeForce;
     const accel = netForce / vehicleMass;
