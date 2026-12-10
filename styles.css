@@ -990,7 +990,9 @@ body.mode-simple .track-panel,
 body.mode-simple .scope-panel,
 body.mode-simple .listener-panel,
 body.mode-simple .scene3d-panel,
-body.mode-simple .combustion-panel {
+body.mode-simple .combustion-panel,
+body.mode-simple #blipBtn,
+body.mode-simple #audioModeBtn {
   display: none;
 }
 
