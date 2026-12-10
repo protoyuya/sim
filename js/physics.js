@@ -267,6 +267,7 @@ export class DrivetrainPhysics {
     }
 
     this.shifting = true;
+    this.shiftIsUpshift = isUpshift;
     this.targetGear = clamped;
     this.shiftDuration = this.transmission.shiftTimeMs / 1000;
     this.shiftTimer = this.shiftDuration;
@@ -369,12 +370,19 @@ export class DrivetrainPhysics {
       }
       if (this.shiftBlipThrottle > 0 && progress < 0.72) {
         effectiveThrottle = Math.max(effectiveThrottle, this.shiftBlipThrottle);
-      } else if (this.targetGear > this.gear && this.transmission.type === 'manual') {
-        // Lift throttle briefly on manual upshift
-        effectiveThrottle *= 0.15;
+      } else if (this.shiftIsUpshift && this.transmission.type === 'manual') {
+        // Real manual upshift: lift off throttle completely while clutch is in,
+        // then roll back on smoothly as clutch re-engages (prevents mid-shift rev flare!)
+        if (progress < 0.78) {
+          effectiveThrottle *= 0.04;
+        } else {
+          const ramp = (progress - 0.78) / 0.22;
+          effectiveThrottle *= 0.04 + 0.96 * ramp;
+        }
       }
       if (this.shiftTimer <= 0) {
         this.shifting = false;
+        this.shiftIsUpshift = false;
         this.gear = this.targetGear;
         this.shiftBlipThrottle = 0;
       }

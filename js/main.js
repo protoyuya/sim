@@ -18,6 +18,7 @@ import { PedalController } from './ui/pedals.js';
 import { EngineCutawayView } from './ui/engine-cutaway.js';
 import { ListenerMapView } from './ui/listener-map.js';
 import { DynoGraphView } from './ui/dyno-graph.js';
+import { TrackMapView } from './ui/track-map.js';
 import { CarScene3D } from './ui/scene-3d.js';
 
 const STORAGE_KEY = 'dyno_engine_sim_settings_v1';
@@ -37,6 +38,7 @@ const listenerMap = new ListenerMapView(document.getElementById('listenerCanvas'
   onSelectPosition: (posId) => setListenerPosition(posId),
 });
 const dynoGraph = new DynoGraphView(document.getElementById('dynoCanvas'));
+const trackMap = new TrackMapView(document.getElementById('trackMapCanvas'));
 const scene3d = new CarScene3D(document.getElementById('scene3dContainer'));
 
 // UI Elements
@@ -793,6 +795,7 @@ function frame(now) {
 
   sound.update(physics);
   cluster.render(physics, sound.analyser);
+  trackMap.render(dt, trackDriver);
   listenerMap.render(dt, physics);
   scene3d.render(dt, physics);
   dynoGraph.render(physics);
