@@ -219,6 +219,14 @@ export class DrivetrainPhysics {
     return String(this.gear);
   }
 
+  getGearMaxSpeed(gear, unit = 'mph') {
+    const ratio = Math.abs(this.getGearRatio(gear));
+    if (ratio <= 0) return 0;
+    const wheelRpm = this.engine.redlineRpm / (ratio * this.config.finalDrive);
+    const speedMps = (wheelRpm / 60) * (2 * Math.PI * WHEEL_RADIUS_M);
+    return unit === 'kmh' ? speedMps * 3.6 : speedMps * 2.236936;
+  }
+
   getSpeedKmh() {
     return Math.abs(this.speedMps) * 3.6;
   }
@@ -237,6 +245,18 @@ export class DrivetrainPhysics {
 
     const isUpshift = clamped > this.gear && this.gear > 0;
     const isDownshift = clamped < this.gear && clamped > 0;
+
+    // Downshift Over-Rev Protection (prevents accidental money-shifts into redline!)
+    if (isDownshift && (this.config.autoClutch || this.transmission.type !== 'manual')) {
+      const targetRatio = Math.abs(this.getGearRatio(clamped));
+      const wheelRpm = (Math.abs(this.speedMps) / (2 * Math.PI * WHEEL_RADIUS_M)) * 60;
+      const projectedRpm = wheelRpm * targetRatio * this.config.finalDrive;
+      if (projectedRpm > this.engine.redlineRpm * 0.96) {
+        // Reject unsafe downshift just like a real PDK / M-DCT / F1 gearbox!
+        this.events.push({ type: 'shiftClunk', intensity: 0.22 });
+        return;
+      }
+    }
 
     if (!this.config.autoClutch && this.clutch < 0.5 && this.transmission.type === 'manual') {
       // Allow shifting into neutral without clutch, otherwise grind/ignore

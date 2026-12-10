@@ -347,16 +347,32 @@ kbd {
 }
 
 .gear-btn {
-  padding: 10px 6px;
+  padding: 7px 4px;
   background: #0d121d;
   border: 1px solid #263148;
   border-radius: 8px;
   color: var(--muted);
   font-family: "JetBrains Mono", monospace;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
   transition: all 0.12s;
+}
+
+.gear-spd {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.gear-btn.active .gear-spd {
+  color: rgba(56, 189, 248, 0.8);
 }
 
 .gear-btn:hover {

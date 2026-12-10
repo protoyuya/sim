@@ -275,9 +275,16 @@ export class SampleEngine {
         ? 1.0 + rpmNorm * 6.8
         : 1.0 + rpmNorm * 1.45;
 
-    // Subtle organic combustion micro-flutter (±0.35%) breaks up sterile video-game looping!
+    // Subtle organic combustion micro-flutter (±0.35%) + Mazda 13B Bridgeport "BRAP-BRAP-BRAP" idle lope!
     this.flutterPhase += 0.19;
-    const organicFlutter = 1.0 + Math.sin(this.flutterPhase) * 0.0035 * (1.2 - rpmNorm * 0.5);
+    let organicFlutter = 1.0 + Math.sin(this.flutterPhase) * 0.0035 * (1.2 - rpmNorm * 0.5);
+    let brapVolMod = 1.0;
+    if (eng.sound.rotaryBrap && physics.rpm < 2600 && physics.throttle < 0.35) {
+      const brapDepth = Math.max(0, 1 - Math.max(0, physics.rpm - 1100) / 1500) * Math.max(0, 1 - physics.throttle / 0.35);
+      const brapWave = Math.pow(0.5 + 0.5 * Math.sin(t * 6.6 * Math.PI * 2), 2.4);
+      brapVolMod = (1 - brapDepth) + brapDepth * (0.28 + 1.18 * brapWave);
+      organicFlutter *= 1.0 + brapDepth * (brapWave - 0.35) * 0.08;
+    }
 
     for (const [bankKey, layers] of Object.entries(this.banks)) {
       const isActiveBank = bankKey === activeBankKey;
@@ -304,7 +311,15 @@ export class SampleEngine {
     const limiterMult = physics.limiterActive ? 0.14 : 1.0;
     const loadVol = 0.48 + physics.load * 0.62 + rpmNorm * 0.22;
     const exhaustMult = Math.min(1.4, listener.exhaustMix * 0.85 + listener.intakeMix * 0.18);
-    const vol = masterGain * listener.gainTrim * physics.muffler.volumeMult * loadVol * exhaustMult * limiterMult * 0.92;
+    const vol =
+      masterGain *
+      listener.gainTrim *
+      physics.muffler.volumeMult *
+      loadVol *
+      exhaustMult *
+      limiterMult *
+      brapVolMod *
+      0.92;
 
     this.busGain.gain.setTargetAtTime(Math.max(0, Math.min(1.8, vol)), t, 0.012);
 

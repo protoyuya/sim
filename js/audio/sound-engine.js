@@ -274,6 +274,7 @@ export class SoundEngine {
       bodyFreq: eng.sound.bodyFreq,
       screamFreq: eng.sound.screamFreq,
       subHarmonic: eng.sound.subHarmonic,
+      rotaryBrap: eng.sound.rotaryBrap ? 1 : 0,
       idleJitter: eng.sound.idleJitter,
       mechanicalWhine: eng.sound.mechanicalWhine,
       // Exhaust geometry
