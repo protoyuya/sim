@@ -144,6 +144,11 @@ function setUiMode(mode, { forceS54 = false } = {}) {
   tabAdvancedBtn.classList.toggle('active', !isSimple);
   tabAdvancedBtn.setAttribute('aria-selected', String(!isSimple));
 
+  if (isSimple) {
+    sound.setAudioMode('wasm');
+    audioModeBtn.textContent = 'Audio: WASM 1D Gas';
+  }
+
   if (isSimple && forceS54 && physics.config.engineId !== 's54') {
     physics.applyEngineDefaults('s54', true);
     syncUIWithConfig();
