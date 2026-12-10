@@ -301,9 +301,10 @@ export class SampleEngine {
       }
     }
 
-    // Dual-layer On-Throttle (Load) vs Off-Throttle (Coast / Engine-Braking) smooth timbre crossfade
-    const loadMix = Math.max(0.15, Math.min(1.0, physics.load * 1.15));
-    const coastMix = (1.0 - loadMix) * (0.55 + rpmNorm * 0.45);
+    // Equal-power cosine On-Throttle (Load) vs Off-Throttle (Coast / Engine-Braking) crossfade
+    const loadFrac = Math.max(0, Math.min(1, physics.load));
+    const loadMix = Math.max(0.14, Math.cos((1.0 - loadFrac) * 0.5 * Math.PI));
+    const coastMix = Math.cos(loadFrac * 0.5 * Math.PI) * (0.65 + rpmNorm * 0.35);
     this.loadGain.gain.setTargetAtTime(loadMix, t, 0.02);
     this.coastGain.gain.setTargetAtTime(coastMix, t, 0.02);
     this.coastRes.frequency.setTargetAtTime(340 + rpmNorm * 1150, t, 0.025);

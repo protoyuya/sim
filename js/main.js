@@ -42,6 +42,8 @@ const trackMap = new TrackMapView(document.getElementById('trackMapCanvas'));
 const scene3d = new CarScene3D(document.getElementById('scene3dContainer'));
 
 // UI Elements
+const tabSimpleBtn = document.getElementById('tabSimpleBtn');
+const tabAdvancedBtn = document.getElementById('tabAdvancedBtn');
 const ignitionBtn = document.getElementById('ignitionBtn');
 const ignitionLabel = document.getElementById('ignitionLabel');
 const blipBtn = document.getElementById('blipBtn');
@@ -131,6 +133,23 @@ const autoBlipToggle = document.getElementById('autoBlipToggle');
 
 let audioStarted = false;
 let blipTimer = 0;
+let uiMode = 'advanced'; // 'simple' | 'advanced'
+
+function setUiMode(mode, { forceS54 = false } = {}) {
+  uiMode = mode === 'simple' ? 'simple' : 'advanced';
+  const isSimple = uiMode === 'simple';
+  document.body.classList.toggle('mode-simple', isSimple);
+  tabSimpleBtn.classList.toggle('active', isSimple);
+  tabSimpleBtn.setAttribute('aria-selected', String(isSimple));
+  tabAdvancedBtn.classList.toggle('active', !isSimple);
+  tabAdvancedBtn.setAttribute('aria-selected', String(!isSimple));
+
+  if (isSimple && forceS54 && physics.config.engineId !== 's54') {
+    physics.applyEngineDefaults('s54', true);
+    syncUIWithConfig();
+    if (audioStarted) sound.applyConfig(physics);
+  }
+}
 
 function saveSettings() {
   try {
@@ -146,6 +165,7 @@ function saveSettings() {
       cutawaySpeed: Number(cutawaySpeedSelect.value),
       showBodyShell: scene3d.showBodyShell,
       trackId: trackDriver.trackId,
+      uiMode,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (_) {}
@@ -225,6 +245,9 @@ function loadSettings() {
       trackDriver.trackId = data.trackId;
       trackSelect.value = data.trackId;
       trackSectorLabel.textContent = trackDriver.track.description;
+    }
+    if (data.uiMode === 'simple' || data.uiMode === 'advanced') {
+      setUiMode(data.uiMode);
     }
   } catch (_) {}
 }
@@ -570,6 +593,16 @@ function initControls() {
   });
   autoBlipToggle.addEventListener('change', () => {
     physics.config.autoBlip = autoBlipToggle.checked;
+    saveSettings();
+  });
+
+  // Mode tabs: Simple (S54 Focus) vs Advanced (Full Sim)
+  tabSimpleBtn.addEventListener('click', () => {
+    setUiMode('simple', { forceS54: true });
+    saveSettings();
+  });
+  tabAdvancedBtn.addEventListener('click', () => {
+    setUiMode('advanced');
     saveSettings();
   });
 
