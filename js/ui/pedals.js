@@ -98,6 +98,9 @@ export class PedalController {
   _bindKeyboard() {
     window.addEventListener('keydown', (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
       this.keys.add(e.code);
       if (['KeyW', 'ArrowUp', 'Space', 'KeyS', 'ArrowDown', 'KeyC'].includes(e.code)) {
         this.onUserInteract();

@@ -106,10 +106,20 @@ export class DynoGraphView {
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Live RPM cursor & current live output dot
+    // Live RPM cursor & current live output dot (reflects real turbo boost lag, AFR/knock & ignition state!)
     const curFrac = Math.max(0, Math.min(1, (physics.rpm - minRpm) / Math.max(500, maxRpm - minRpm)));
     const curX = padL + curFrac * gw;
-    const liveNm = physics.interpolateTorque(physics.rpm) * modMult * Math.max(0.08, physics.load);
+    const boostFactor =
+      physics.intake.forcedInduction === 'turbo'
+        ? 0.62 + 0.58 * Math.max(0, physics.boostPsi / Math.max(1, physics.intake.maxBoostPsi))
+        : 1.0;
+    const liveNm = physics.running
+      ? physics.interpolateTorque(physics.rpm) *
+        modMult *
+        boostFactor *
+        physics.combustion.combustionEfficiency *
+        physics.load
+      : 0;
     const liveHp = (liveNm * physics.rpm) / 7127;
     const liveHpY = padT + gh - Math.min(1, liveHp / yMax) * gh;
     const liveNmY = padT + gh - Math.min(1, liveNm / yMax) * gh;
