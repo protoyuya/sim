@@ -35,15 +35,15 @@ export const ENGINES = {
       [7900, 315],
       [8400, 240],
     ],
-    // Acoustic DNA — calibrated via STFT/FFT analysis of a real E46 M3 pull:
-    // Strong 183-194Hz fundamental + massive 540-570Hz 3rd-harmonic metallic bark at 3,600-4,100 RPM
-    // + dominant 323-355Hz I6 howl at 6,500-7,100 RPM with smooth rolloff above 2.8kHz
+    // Acoustic DNA — calibrated via STFT/FFT analysis of 3 real E46 M3 references
+    // (exterior pull, 90s compilation & interior cabin):
+    // Strong 188Hz fundamental + 555-614Hz 3rd-harmonic metallic bark + 1.4-1.6kHz rasp edge
     sound: {
       pulseSharpness: 0.80,       // crisp metallic exhaust pulse
       raspAmount: 0.92,           // iconic S54 mid-high metallic rasp
-      raspFreq: 555,              // Hz — real measured E46 M3 S54 3rd-harmonic bark/rasp peak!
+      raspFreq: 585,              // Hz — real measured E46 M3 S54 bark/rasp peak (555-614 Hz across pulls)
       bodyFreq: 188,              // Hz — real measured E46 M3 fundamental body resonance
-      screamFreq: 1420,           // Hz — real measured upper metallic rasp edge (smooth rolloff above 2.8kHz)
+      screamFreq: 1520,           // Hz — real measured upper metallic rasp edge (smooth rolloff above 2.8kHz)
       subHarmonic: 0.14,          // smooth I6 balance
       idleJitter: 0.18,
       mechanicalWhine: 0.16,      // solid lifters / VANOS / timing chain
@@ -1098,15 +1098,15 @@ export const LISTENER_POSITIONS = {
     num: 2,
     name: "Driver's Seat",
     shortName: "2. Driver's Seat",
-    description: 'Inside the cabin: warm firewall damping, balanced induction + exhaust, and clear transmission whine.',
-    exhaustMix: 0.78,
-    intakeMix: 0.92,
-    fiMix: 0.95,
-    mechMix: 1.35,
-    listenerLpHz: 2350, // warm cabin sound deadening
-    reverbMix: 0.12,
-    reverbDelayMs: 16,
-    gainTrim: 0.98,
+    description: 'Inside the cabin: warm firewall bass & ITB induction roar, -7 dB muted exterior rasp, and clear transmission whine.',
+    exhaustMix: 0.72,
+    intakeMix: 1.18,
+    fiMix: 0.98,
+    mechMix: 1.38,
+    listenerLpHz: 1450, // real-measured cabin glass/firewall rolloff (-7.1 dB above 1 kHz vs exterior)
+    reverbMix: 0.10,
+    reverbDelayMs: 14,
+    gainTrim: 1.02,
   },
   behind_car: {
     id: 'behind_car',
