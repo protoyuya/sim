@@ -22,6 +22,7 @@ export class CarScene3D {
 
     this.rootGroup = null;
     this.bodyShellGroup = null;
+    this.glbCarTemplate = null; // Real 3D sports car .glb mesh loaded via GLTFLoader
     this.showBodyShell = true; // Semi-translucent X-ray ghost body by default
     this.cameraMode = 'e2e_xray'; // Start in full End-to-End X-Ray side-3/4 view!
 
@@ -54,7 +55,7 @@ export class CarScene3D {
 
   async _init() {
     try {
-      const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+      const THREE = await import('three');
       this.THREE = THREE;
 
       const w = Math.max(240, this.container.clientWidth || 560);
@@ -97,10 +98,32 @@ export class CarScene3D {
 
       this._bindOrbit();
       this.ready = true;
+
+      // Asynchronously load the real Three.js 3D sports car .glb model (Draco-compressed)
+      this._loadRealCarGlb();
     } catch (err) {
       this.failed = true;
       this.container.innerHTML =
         '<div class="scene3d-fallback">3D WebGL Preview unavailable (Three.js CDN offline). 2D views remain active.</div>';
+    }
+  }
+
+  async _loadRealCarGlb() {
+    try {
+      const [{ GLTFLoader }, { DRACOLoader }] = await Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'),
+        import('three/addons/loaders/DRACOLoader.js'),
+      ]);
+      const draco = new DRACOLoader();
+      draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/');
+      const loader = new GLTFLoader();
+      loader.setDRACOLoader(draco);
+
+      const gltf = await loader.loadAsync('./assets/models/ferrari.glb');
+      this.glbCarTemplate = gltf.scene;
+      this.buildSignature = null;
+    } catch (err) {
+      console.warn('3D GLB car model failed to load, keeping procedural X-Ray shell:', err);
     }
   }
 
@@ -239,28 +262,103 @@ export class CarScene3D {
       addGhostBox(0.72, 0.38, 3.9, 0, 0.44, 0.05);
       addGhostBox(1.85, 0.06, 0.42, 0, 0.20, 2.05);
       addGhostBox(1.15, 0.08, 0.36, 0, 0.96, -1.82);
+
+      // 4 Semi-translucent F1 Wheels
+      const wheelCoords = [
+        [-0.92, 0.34, 1.32],
+        [0.92, 0.34, 1.32],
+        [-0.92, 0.34, -1.32],
+        [0.92, 0.34, -1.32],
+      ];
+      for (const [wx, wy, wz] of wheelCoords) {
+        const wGroup = new THREE.Group();
+        wGroup.position.set(wx, wy, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20), wheelMat);
+        tire.rotation.z = Math.PI / 2;
+        wGroup.add(tire);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.05), darkMetalMat);
+        wGroup.add(rim);
+        this.bodyShellGroup.add(wGroup);
+        this.wheels.push(wGroup);
+      }
+    } else if (this.glbCarTemplate) {
+      // Real 3D Sports Car .glb Mesh rendered with sleek Semi-Translucent X-Ray body panels
+      // so the animated engine, gearbox, driveshaft & full exhaust remain crystal clear inside!
+      const carModel = this.glbCarTemplate.clone(true);
+      carModel.rotation.y = Math.PI; // orient front of car along +Z to match engine & exhaust!
+      carModel.scale.setScalar(0.95);
+      carModel.position.set(0, 0.02, -0.05);
+
+      const paintColor =
+        eng.id === 's54' || eng.id === 's65_v8'
+          ? 0x2563eb
+          : eng.id === 'gt3_flat6' || eng.id === 'lexus_lfa_v10'
+            ? 0xe2e8f0
+            : eng.id === 'ferrari_f136'
+              ? 0xef4444
+              : eng.id === 'jz2_gte'
+                ? 0xf59e0b
+                : 0x38bdf8;
+
+      const xrayBodyMat = new THREE.MeshPhysicalMaterial({
+        color: paintColor,
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.18,
+        metalness: 0.65,
+        depthWrite: false,
+      });
+      const xrayTrimMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.4,
+        metalness: 0.5,
+        depthWrite: false,
+      });
+
+      carModel.traverse((child) => {
+        if (child.isMesh) {
+          const n = (child.name || '').toLowerCase();
+          if (n.includes('wheel') || n.includes('rim') || n.includes('tire') || n.includes('brake')) {
+            child.material = child.material.clone();
+            child.material.transparent = true;
+            child.material.opacity = 0.72;
+          } else if (n.includes('body') || n.includes('paint') || n.includes('hood') || n.includes('door')) {
+            child.material = xrayBodyMat;
+          } else {
+            child.material = xrayTrimMat;
+          }
+        }
+        // Hook real 3D car wheels to spin with vehicle speed!
+        const gName = (child.name || '').toLowerCase();
+        if (gName === 'wheel_fl' || gName === 'wheel_fr' || gName === 'wheel_rl' || gName === 'wheel_rr') {
+          this.wheels.push(child);
+        }
+      });
+
+      this.bodyShellGroup.add(carModel);
     } else {
       addGhostBox(1.78, 0.44, 4.15, 0, 0.48, 0.0);
       addGhostBox(1.38, 0.42, 1.55, 0, 0.90, -0.25);
-    }
 
-    // 4 Semi-translucent Wheels
-    const wheelCoords = [
-      [-0.92, 0.34, 1.32],
-      [0.92, 0.34, 1.32],
-      [-0.92, 0.34, -1.32],
-      [0.92, 0.34, -1.32],
-    ];
-    for (const [wx, wy, wz] of wheelCoords) {
-      const wGroup = new THREE.Group();
-      wGroup.position.set(wx, wy, wz);
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20), wheelMat);
-      tire.rotation.z = Math.PI / 2;
-      wGroup.add(tire);
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.05), darkMetalMat);
-      wGroup.add(rim);
-      this.bodyShellGroup.add(wGroup);
-      this.wheels.push(wGroup);
+      const wheelCoords = [
+        [-0.92, 0.34, 1.32],
+        [0.92, 0.34, 1.32],
+        [-0.92, 0.34, -1.32],
+        [0.92, 0.34, -1.32],
+      ];
+      for (const [wx, wy, wz] of wheelCoords) {
+        const wGroup = new THREE.Group();
+        wGroup.position.set(wx, wy, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 20), wheelMat);
+        tire.rotation.z = Math.PI / 2;
+        wGroup.add(tire);
+        const rim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.4, 0.05), darkMetalMat);
+        wGroup.add(rim);
+        this.bodyShellGroup.add(wGroup);
+        this.wheels.push(wGroup);
+      }
     }
 
     // --- 2. Semi-Translucent Engine Block, Crankshaft, Conrods & Pistons ---

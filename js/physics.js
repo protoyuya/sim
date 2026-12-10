@@ -481,12 +481,12 @@ export class DrivetrainPhysics {
     }
 
     // Internal engine pumping/friction drag (Chen-Flynn friction + compression ratio closed-throttle vacuum braking)
-    // Calibrated so high-compression NA sports engines (LFA, GT3, 458, S54) drop RPM rapidly on lift-off
+    // Note: published dyno torqueCurve is already NET brake torque at WOT, so pumping & braking drag applies off-throttle!
     const rpmNorm = Math.max(0, this.rpm / eng.redlineRpm);
     const compScale = (eng.compressionRatio || 11.0) / 10.5;
     const closedThrottle = Math.max(0, 1 - commandedThrottle * 1.55);
     const pumpingBrake = (48 + eng.engineBraking * (this.rpm / 100) * 4.4 + rpmNorm * rpmNorm * 135) * compScale * closedThrottle;
-    const mechFriction = 26 + eng.engineBraking * (this.rpm / 100) * 1.45;
+    const mechFriction = (26 + eng.engineBraking * (this.rpm / 100) * 1.45) * (1 - 0.90 * commandedThrottle);
     const engineDrag = mechFriction + pumpingBrake;
 
     // Slight transient torque scaling during free-rev (manifold filling) so LFA hits 9k in ~0.6s, S54 in ~0.95s
@@ -536,9 +536,9 @@ export class DrivetrainPhysics {
         -maxClutchTorque,
         Math.min(maxClutchTorque, rpmDiff * 0.42 * clutchEngagement + netEngineTorque * clutchEngagement)
       );
-      if (isF1 && this.gear === 1 && transInputRpm < eng.redlineRpm * 0.58 && commandedThrottle > 0.45) {
-        // Modulate clutch to hold engine near 12,000+ RPM while transmitting full engine torque to the slicks!
-        const holdTorque = Math.max(0, netEngineTorque * 0.96 + (this.rpm - eng.redlineRpm * 0.62) * 0.08);
+      if (isF1 && this.gear === 1 && transInputRpm < eng.redlineRpm * 0.36 && commandedThrottle > 0.45) {
+        // Brief ~0.8s F1 launch-control clutch slip near 11,500 RPM, then full lockup to 19,000 RPM!
+        const holdTorque = Math.max(0, netEngineTorque * 0.94 + (this.rpm - eng.redlineRpm * 0.56) * 0.12);
         clutchTorque = Math.max(0, Math.min(maxClutchTorque, holdTorque));
       }
 
