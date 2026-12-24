@@ -125,7 +125,6 @@ function loadSettings() {
     if (data.config && typeof data.config === 'object') {
       if (data.config.engineId && ENGINES[data.config.engineId]) {
         physics.applyEngineDefaults(data.config.engineId, true); // the saved parts below go on top
-        physics.rpm = physics.engine.idleRpm;
       }
       if (data.config.intakeId && INTAKES[data.config.intakeId]) physics.config.intakeId = data.config.intakeId;
       if (data.config.headersId && EXHAUST_HEADERS[data.config.headersId]) physics.config.headersId = data.config.headersId;
@@ -429,10 +428,12 @@ function initControls() {
     physics.config.finalDrive = Number(finalDriveSelect.value);
     populateGearButtons();
     updateActiveGearUI();
+    sound.applyConfig(physics);
     saveSettings();
   });
   flywheelSelect.addEventListener('change', () => {
     physics.config.flywheelId = flywheelSelect.value;
+    sound.applyConfig(physics);
     saveSettings();
   });
 
@@ -482,9 +483,6 @@ function initControls() {
       await ensureAudioStarted();
     } else {
       physics.running = !physics.running;
-      if (physics.running && physics.rpm < physics.engine.idleRpm) {
-        physics.rpm = physics.engine.idleRpm;
-      }
       updateIgnitionUI();
     }
   });
@@ -575,6 +573,7 @@ function initControls() {
   muteBtn.textContent = sound.muted ? '🔇' : '🔊';
   loadSettings();
   syncUIWithConfig();
+  sound.applyConfig(physics);
 }
 
 function updateShiftLights() {
