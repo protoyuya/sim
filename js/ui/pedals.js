@@ -1,4 +1,5 @@
 // Tactile Analog Pedal Controller (Drag, Wheel, Touch, Keyboard & Gamepad)
+import { isDrivingKey } from './keyboard.js';
 
 export class PedalController {
   constructor({ clutchEl, brakeEl, throttleEl, holdToggleEl, onUserInteract }) {
@@ -97,9 +98,10 @@ export class PedalController {
 
   _bindKeyboard() {
     window.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
-        e.preventDefault();
+      if (!isDrivingKey(e)) return;
+      const typesIntoSelect = e.target.tagName === 'SELECT' && /^(Key|Digit)/.test(e.code);
+      if (e.code === 'Space' || e.code.startsWith('Arrow') || typesIntoSelect) {
+        e.preventDefault(); // no page scrolling, and no letters changing a focused <select>
       }
       this.keys.add(e.code);
       if (['KeyW', 'ArrowUp', 'Space', 'KeyS', 'ArrowDown', 'KeyC'].includes(e.code)) {

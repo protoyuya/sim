@@ -15,6 +15,7 @@ import { TRACKS, TrackDriver } from './track-driver.js';
 import { SoundEngine, AUDIO_MODES } from './audio/sound-engine.js';
 import { InstrumentCluster } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
+import { isDrivingKey, releaseFocusAfterPointerChange } from './ui/keyboard.js';
 import { EngineCutawayView } from './ui/engine-cutaway.js';
 import { ListenerMapView } from './ui/listener-map.js';
 import { DynoGraphView } from './ui/dyno-graph.js';
@@ -162,7 +163,7 @@ function saveSettings() {
       config: { ...physics.config },
       soundMode: sound.audioMode,
       volume: Number(volumeSlider.value),
-      muted: sound.muted,
+      userMuted: sound.muted,
       unit: cluster.unit,
       afr: physics.combustion.targetAfr,
       autoTiming: physics.combustion.autoTiming,
@@ -211,9 +212,10 @@ function loadSettings() {
       volumeSlider.value = String(Math.max(0, Math.min(100, data.volume)));
       sound.setVolume(Number(volumeSlider.value) / 100);
     }
-    if (typeof data.muted === 'boolean') {
-      sound.setMuted(data.muted);
-      muteBtn.textContent = data.muted ? '🔇' : '🔊';
+    // The older 'muted' key is ignored on purpose: it stored the old muted-by-default state, not a choice
+    if (typeof data.userMuted === 'boolean') {
+      sound.setMuted(data.userMuted);
+      muteBtn.textContent = data.userMuted ? '🔇' : '🔊';
     }
     if (data.unit === 'mph' || data.unit === 'kmh') {
       cluster.unit = data.unit;
@@ -733,10 +735,11 @@ function initControls() {
     physics.shiftDown();
   });
 
+  releaseFocusAfterPointerChange();
+
   // Keyboard shifting shortcuts
   window.addEventListener('keydown', (e) => {
-    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-    if (e.repeat) return;
+    if (e.repeat || !isDrivingKey(e)) return;
 
     if (e.code === 'KeyE' || e.code === 'ArrowRight') {
       ensureAudioStarted();
@@ -787,7 +790,8 @@ function updateShiftLights() {
 // Main 60fps simulation & render loop
 let lastTime = performance.now();
 function frame(now) {
-  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  // The first frame's timestamp can be earlier than lastTime, and a negative step crashes the wave drawing
+  const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
 
   physics.trackDriverActive = trackDriver.active;

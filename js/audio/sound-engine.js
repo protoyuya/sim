@@ -21,7 +21,7 @@ export class SoundEngine {
     this.compressor = null;
     this.initialized = false;
     this._initPromise = null;
-    this.muted = true;
+    this.muted = false;
     this.masterGain = 0.75;
     this.audioMode = 'gas'; // a key of AUDIO_MODES
     this.gasNode = null; // plays the gas simulation; the worklet above plays the older modes

@@ -48,6 +48,12 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 
+## Tests
+```bash
+npm test
+```
+Needs Node 20 or newer and no install. It checks that every car performs the same at 30, 60 and 144 fps, and that the driving keys work while a control has focus.
+
 ## Open-Source Asset Credits & Licenses
 - `wasm-engine/gas-sim/gas_sim.hpp`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
 - `assets/audio/loop_0..5.wav`: Racing car engine loops by `domasx2` (OpenGameArt.org, **CC0 1.0 Public Domain**).
