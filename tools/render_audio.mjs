@@ -1,160 +1,64 @@
-// Renders the car's sound to a WAV file without a browser, driving the real js/physics.js.
-//   node tools/render_audio.mjs --engine s54 --mode gas --listener behind_car --out s54.wav
-//   node tools/render_audio.mjs --engine s54 --rpm 4000 --throttle 1     (hold one speed)
-// Modes: gas (wasm-engine/gas-sim), wasm (the older 1D pipe), synth.
+// Renders the car's sound to a WAV file without a browser, with the same simulation as the page.
+//   node tools/render_audio.mjs --engine s54 --listener behind_car --out s54.wav
+//   node tools/render_audio.mjs --engine s54 --echo 0        (without the recorded exhaust echo)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { DrivetrainPhysics } from '../js/physics.js';
-import { buildGasSimSpec, buildGasSimDrive, toGasSimEvent } from '../js/audio/gas-sim-spec.js';
+import { CarRig } from './car-rig.mjs';
+import { ECHO_MIX, normalizeEcho } from '../js/audio/sound-engine.js';
 
-const names = ['engine', 'mode', 'rpm', 'throttle', 'seconds', 'out', 'intake', 'headers', 'midpipe', 'muffler', 'listener'];
+const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener'];
 const { values: args } = parseArgs({ options: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
 const RATE = 48000;
-const FPS = 60;
-const BLOCK = 128;
 const engineId = args.engine || 's54';
-const mode = args.mode || 'gas';
-const holdRpm = Number(args.rpm || 0); // hold one speed instead of driving
-const holdThrottle = Number(args.throttle ?? 1);
-const seconds = Number(args.seconds || (holdRpm ? 4 : 22));
-
-// ---- drive: idle, two blips, a pull through the gears, lift, brake down through the gears ----
-const physics = new DrivetrainPhysics();
-physics.applyEngineDefaults(engineId, true);
-physics.rpm = physics.engine.idleRpm;
-for (const key of ['intakeId', 'headersId', 'midpipeId', 'mufflerId', 'listenerId']) {
-  const value = args[key.replace('Id', '')];
-  if (value) physics.config[key] = value;
+const parts = {};
+for (const name of ['intake', 'headers', 'midpipe', 'muffler', 'listener']) {
+  if (args[name]) parts[`${name}Id`] = args[name];
 }
 
-let pullStart = 0;
-let braking = false;
-function driver(t) {
-  const p = physics;
-  if (t < 6) {
-    p.throttle = (t > 3 && t < 3.25) || (t > 4.4 && t < 4.75) ? 0.85 : 0;
-    return;
-  }
-  if (!pullStart) {
-    pullStart = t;
-    p.gear = 1;
-  }
-  if (!braking) {
-    p.throttle = 1;
-    if (p.rpm > p.engine.redlineRpm * 0.965 && !p.shifting) {
-      if (p.gear < 4) p.shiftUp();
-      else braking = true;
-    }
-    if (t > seconds - 6) braking = true;
-  } else {
-    p.throttle = 0;
-    p.brake = 0.35;
-    if (p.rpm < p.engine.redlineRpm * 0.5 && p.gear > 2 && !p.shifting) p.shiftDown();
-    if (p.speedMps < 6) p.gear = 0;
+// Start, idle, three blips, then the launch and pull through the gears of the page's "Dyno Pull" button.
+const rig = new CarRig(engineId, parts);
+const { physics } = rig;
+rig.sound = [];
+rig.run(3.5);
+for (const hold of [0.2, 0.25, 0.4]) {
+  rig.run(hold, () => { physics.throttle = 0.9; });
+  physics.throttle = 0;
+  rig.run(1.3);
+}
+rig.run(1);
+physics.startDemoPull();
+const seconds = Number(args.seconds || 32);
+while (rig.time < seconds) rig.frame();
+
+const length = rig.sound.reduce((n, block) => n + block.length / 2, 0);
+const channels = [new Float64Array(length), new Float64Array(length)];
+let at = 0;
+for (const block of rig.sound) {
+  for (let i = 0; i < block.length; i += 2, at++) {
+    channels[0][at] = block[i];
+    channels[1][at] = block[i + 1];
   }
 }
 
-// ---- sound sources: update(physics) once per frame, render(L, R) once per block ----
-function gasSource() {
-  const wasm = new WebAssembly.Module(readFileSync(new URL('../wasm-engine/pkg/gas_sim.wasm', import.meta.url)));
-  const none = () => 8;
-  const sim = new WebAssembly.Instance(wasm, {
-    wasi_snapshot_preview1: { fd_close: none, fd_seek: none, fd_write: none },
-  }).exports;
-  sim._initialize();
-  const view = (ptr, n) => new Float64Array(sim.memory.buffer, ptr, n);
-  const setDrive = () => {
-    const d = buildGasSimDrive(physics, 0.75);
-    view(sim.drive_ptr(), d.length).set(d);
-    sim.update();
-  };
-  const spec = buildGasSimSpec(physics);
-  view(sim.spec_ptr(), spec.length).set(spec);
-  const t0 = performance.now();
-  sim.calibrate();
-  console.log(`calibration ${(performance.now() - t0).toFixed(0)} ms`);
-  setDrive();
-  sim.load();
-  return {
-    update() {
-      setDrive();
-      for (const ev of physics.events.map(toGasSimEvent).filter(Boolean)) sim.event(...ev);
-    },
-    render(left, right) {
-      const out = new Float32Array(sim.memory.buffer, sim.render(BLOCK), BLOCK * 2);
-      for (let i = 0; i < BLOCK; i++) {
-        left[i] = out[2 * i];
-        right[i] = out[2 * i + 1];
-      }
-    },
-  };
-}
-
-async function workletSource() {
-  let Processor;
-  globalThis.sampleRate = RATE;
-  globalThis.AudioWorkletProcessor = class {
-    constructor() {
-      this.port = {};
-    }
-  };
-  globalThis.registerProcessor = (_name, cls) => {
-    Processor = cls;
-  };
-  await import('../js/audio/engine-worklet.js');
-  const node = new Processor();
-  const send = (data) => node.port.onmessage({ data });
-  send({
-    type: 'wasmModule',
-    module: new WebAssembly.Module(readFileSync(new URL('../wasm-engine/pkg/gas_dynamics.wasm', import.meta.url))),
-  });
-  const { SoundEngine } = await import('../js/audio/sound-engine.js');
-  const host = new SoundEngine();
-  host.worklet = { port: { postMessage: send } };
-  host.muted = false;
-  host.wasmReady = true;
-  host.setAudioMode(mode);
-  host._updateConvolver = () => {};
-  host.applyConfig(physics);
-  return {
-    update: () => host.update(physics),
-    render: (left, right) => node.process([], [[left, right]]),
-  };
-}
-
-const source = mode === 'gas' ? gasSource() : await workletSource();
-
-const pcm = new Int16Array(seconds * RATE * 2);
-const left = new Float32Array(BLOCK);
-const right = new Float32Array(BLOCK);
-let nextFrame = 0;
-let audioMs = 0;
-let worst = 0;
-for (let at = 0; at + BLOCK <= seconds * RATE; at += BLOCK) {
-  const t = at / RATE;
-  if (t >= nextFrame) {
-    nextFrame += 1 / FPS;
-    if (!holdRpm) driver(t);
-    physics.step(1 / FPS);
-    if (holdRpm) {
-      Object.assign(physics, {
-        rpm: holdRpm, pedalThrottle: holdThrottle, throttle: holdThrottle, load: holdThrottle, limiterActive: false,
-      });
-    }
-    source.update();
-    physics.events.length = 0;
-  }
-  const t0 = performance.now();
-  source.render(left, right);
-  const ms = performance.now() - t0;
-  audioMs += ms;
-  if (at > RATE) worst = Math.max(worst, ms);
-  for (let i = 0; i < BLOCK; i++) {
-    pcm[2 * (at + i)] = Math.max(-1, Math.min(1, left[i])) * 32767;
-    pcm[2 * (at + i) + 1] = Math.max(-1, Math.min(1, right[i])) * 32767;
+const echoMix = Number(args.echo ?? ECHO_MIX[physics.config.listenerId]);
+if (echoMix > 0) {
+  const file = readFileSync(new URL('../assets/audio/exhaust-echo.wav', import.meta.url));
+  const samples = new Int16Array(file.buffer.slice(file.byteOffset + 44, file.byteOffset + file.length));
+  const echo = normalizeEcho(Float64Array.from(samples));
+  for (const dry of channels) {
+    const wet = convolve(dry, echo);
+    for (let i = 0; i < length; i++) dry[i] += echoMix * wet[i];
   }
 }
 
+// The page has a limiter for this. A file can simply be turned down.
+const peak = Math.max(...channels.map((c) => c.reduce((max, x) => Math.max(max, Math.abs(x)), 0)));
+const gain = Math.min(1, 0.97 / peak);
+const pcm = new Int16Array(length * 2);
+for (let i = 0; i < length; i++) {
+  pcm[2 * i] = channels[0][i] * gain * 32767;
+  pcm[2 * i + 1] = channels[1][i] * gain * 32767;
+}
 const header = Buffer.alloc(44);
 header.write('RIFF', 0);
 header.writeUInt32LE(36 + pcm.byteLength, 4);
@@ -168,8 +72,58 @@ header.writeUInt16LE(4, 32);
 header.writeUInt16LE(16, 34);
 header.write('data', 36);
 header.writeUInt32LE(pcm.byteLength, 40);
-const out = args.out || `${engineId}_${mode}.wav`;
+const out = args.out || `${engineId}.wav`;
 writeFileSync(out, Buffer.concat([header, Buffer.from(pcm.buffer)]));
-console.log(
-  `${out}: ${seconds} s, ${((100 * audioMs) / (seconds * 1000)).toFixed(0)}% of real time, slowest block ${worst.toFixed(2)} of ${((BLOCK / RATE) * 1000).toFixed(2)} ms`
-);
+console.log(`${out}: ${(length / RATE).toFixed(0)} s, simulated at ${((100 * rig.cpuMs) / (rig.time * 1000)).toFixed(0)}% of real time`);
+
+// ---- fast convolution, block by block ----
+function convolve(signal, kernel) {
+  const size = 1 << Math.ceil(Math.log2(kernel.length * 4));
+  const step = size - kernel.length + 1;
+  const [kr, ki] = [new Float64Array(size), new Float64Array(size)];
+  kr.set(kernel);
+  fft(kr, ki);
+  const result = new Float64Array(signal.length + size);
+  for (let start = 0; start < signal.length; start += step) {
+    const [re, im] = [new Float64Array(size), new Float64Array(size)];
+    re.set(signal.subarray(start, start + step));
+    fft(re, im);
+    // Multiply, and conjugate so that the same transform also takes it back
+    for (let i = 0; i < size; i++) {
+      const real = re[i] * kr[i] - im[i] * ki[i];
+      im[i] = -(re[i] * ki[i] + im[i] * kr[i]);
+      re[i] = real;
+    }
+    fft(re, im);
+    for (let i = 0; i < size; i++) result[start + i] += re[i] / size;
+  }
+  return result;
+}
+
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) {
+      [re[i], re[j]] = [re[j], re[i]];
+      [im[i], im[j]] = [im[j], im[i]];
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    for (let k = 0; k < len / 2; k++) {
+      const wr = Math.cos((-2 * Math.PI * k) / len);
+      const wi = Math.sin((-2 * Math.PI * k) / len);
+      for (let i = k; i < n; i += len) {
+        const j = i + len / 2;
+        const xr = re[j] * wr - im[j] * wi;
+        const xi = re[j] * wi + im[j] * wr;
+        re[j] = re[i] - xr;
+        im[j] = im[i] - xi;
+        re[i] += xr;
+        im[i] += xi;
+      }
+    }
+  }
+}

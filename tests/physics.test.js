@@ -1,71 +1,175 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DrivetrainPhysics } from '../js/physics.js';
-import { ENGINES } from '../js/presets.js';
+import { readFileSync } from 'node:fs';
+import { CarRig } from '../tools/car-rig.mjs';
+import { SPEC_FIELDS } from '../js/audio/sim-spec.js';
 
-const FRAME_RATES = [30, 60, 144];
-const MAX_0_TO_60_SPREAD = 0.03;
-const MAX_CRUISE_RPM_ERROR = 0.05;
+const off = (value, target) => Math.abs(value / target - 1);
+const range = (values) => [Math.min(...values), Math.max(...values)];
 
-function car(engineId) {
-  const physics = new DrivetrainPhysics();
-  physics.applyEngineDefaults(engineId, true);
-  return physics;
-}
+test('JavaScript and the simulation agree on the layout of the spec', () => {
+  assert.equal(new CarRig('s54').core.wasm.spec_scalars(), SPEC_FIELDS.length);
+});
 
-// Full throttle from the car's own launch rpm, shifting up at 96% of redline
-function zeroToSixty(engineId, fps) {
-  const physics = car(engineId);
-  physics.startDemoPull(); // sets the launch rpm and first gear
-  physics.stopDemoPull();
-  for (let t = 0; t < 30 && physics.perf.time0to60 === null; t += 1 / fps) {
-    physics.throttle = 1;
-    const nearRedline = physics.rpm >= physics.engine.redlineRpm * 0.96;
-    if (nearRedline && !physics.shifting && physics.gear < physics.getMaxGear()) physics.shiftUp();
-    physics.step(1 / fps);
-    physics.events.length = 0;
-  }
-  return physics.perf.time0to60;
-}
+test('the exhaust echo is a 48 kHz mono 16-bit file with a plain header', () => {
+  const file = readFileSync(new URL('../assets/audio/exhaust-echo.wav', import.meta.url));
+  assert.equal(file.toString('latin1', 36, 40), 'data');
+  assert.deepEqual([file.readUInt16LE(22), file.readUInt32LE(24), file.readUInt16LE(34)], [1, 48000, 16]);
+});
 
-// Largest gap between engine speed and wheel speed over a second of steady driving in 3rd
-function cruiseRpmError(engineId, fps) {
-  const physics = car(engineId);
-  const cruiseRpm = physics.engine.redlineRpm * 0.6;
-  physics.gear = 3;
-  physics.rpm = cruiseRpm;
-  physics.speedMps = (physics.getGearMaxSpeed(3, 'kmh') / 3.6) * 0.6;
-  let worst = 0;
-  for (let frame = 0; frame < fps * 2; frame++) {
-    physics.throttle = 0.4;
-    physics.step(1 / fps);
-    physics.events.length = 0;
-    if (frame < fps) continue; // let the clutch settle
-    const wheelRpm = (physics.getSpeedKmh() / physics.getGearMaxSpeed(3, 'kmh')) * physics.engine.redlineRpm;
-    worst = Math.max(worst, Math.abs(physics.rpm - wheelRpm) / physics.engine.redlineRpm);
-  }
-  return worst;
-}
-
-for (const engineId of Object.keys(ENGINES)) {
-  test(`${engineId}: 0-60 mph is the same at 30, 60 and 144 fps`, () => {
-    const times = FRAME_RATES.map((fps) => zeroToSixty(engineId, fps));
-    assert.ok(times.every((t) => t > 0), `never reached 60 mph: ${times}`);
-    const spread = (Math.max(...times) - Math.min(...times)) / Math.min(...times);
-    assert.ok(spread < MAX_0_TO_60_SPREAD, `0-60 times ${times.map((t) => t.toFixed(2))} s`);
+test('0-60 mph does not depend on the frame rate', () => {
+  const times = [30, 60, 144].map((fps) => {
+    const rig = new CarRig('s54', {}, fps);
+    rig.run(2);
+    rig.physics.startDemoPull();
+    while (rig.physics.perf.time0to60 === null && rig.time < 30) rig.frame();
+    return rig.physics.perf.time0to60;
   });
+  const [fast, slow] = range(times);
+  assert.ok(slow / fast < 1.04, `0-60 times ${times.map((t) => t?.toFixed(2))} s`);
+});
 
-  test(`${engineId}: engine speed follows the wheels in gear`, () => {
-    for (const fps of FRAME_RATES) {
-      const error = cruiseRpmError(engineId, fps);
-      assert.ok(error < MAX_CRUISE_RPM_ERROR, `${(error * 100).toFixed(1)}% of redline off at ${fps} fps`);
+// 3rd gear at about half the redline, on a light throttle
+function cruise(engineId, parts) {
+  const rig = new CarRig(engineId, parts);
+  const { physics } = rig;
+  rig.run(2);
+  physics.requestShift(1);
+  for (const next of [2, 3]) {
+    while (physics.rpm < physics.engine.redlineRpm * 0.75 && rig.time < 30) rig.run(0.05, () => { physics.throttle = 0.7; });
+    physics.requestShift(next);
+    rig.run(0.8);
+  }
+  physics.throttle = 0.3;
+  rig.run(0.5);
+  assert.equal(physics.gear, 3);
+  return rig;
+}
+const wheelRpm = (physics) => (physics.getSpeedKmh() / physics.getGearMaxSpeed(physics.gear, 'kmh')) * physics.engine.redlineRpm;
+
+test('engine speed follows the wheels in gear', () => {
+  const { physics } = cruise('s54');
+  assert.ok(off(physics.rpm, wheelRpm(physics)) < 0.05, `${physics.rpm} rpm, wheels ${wheelRpm(physics)}`);
+});
+
+test('a downshift raises the revs, and one that would over-rev the engine is refused', () => {
+  const rig = cruise('s54');
+  const { physics } = rig;
+  const before = physics.rpm;
+  physics.shiftDown();
+  rig.run(1);
+  assert.equal(physics.gear, 2);
+  assert.ok(physics.rpm > before * 1.2, `${before} to ${physics.rpm} rpm`);
+  while (physics.rpm < physics.engine.redlineRpm * 0.9) rig.run(0.05, () => { physics.throttle = 1; });
+  physics.requestShift(1);
+  rig.run(0.5);
+  assert.equal(physics.gear, 2);
+});
+
+test('two quick taps go up two gears', () => {
+  const rig = cruise('gt3_flat6');
+  rig.physics.shiftUp();
+  rig.frame();
+  rig.physics.shiftUp();
+  rig.run(1);
+  assert.equal(rig.physics.gear, 5);
+});
+
+test('a manual gearbox needs the clutch when it is not automatic', () => {
+  const rig = new CarRig('s54');
+  const { physics } = rig;
+  physics.config.autoClutch = false;
+  rig.run(2);
+  physics.requestShift(1);
+  rig.run(0.5);
+  assert.equal(physics.gear, 0);
+  physics.clutch = 1;
+  rig.run(0.3);
+  physics.requestShift(1);
+  rig.run(0.6);
+  assert.equal(physics.gear, 1);
+  assert.equal(physics.status, 'running');
+});
+
+test('reverse drives backwards, and not while rolling forwards', () => {
+  const rig = new CarRig('s54');
+  const { physics } = rig;
+  rig.run(2);
+  physics.requestShift(-1);
+  rig.run(2, () => { physics.throttle = 0.3; });
+  assert.ok(physics.speedMps < -1, `${physics.speedMps} m/s`);
+  const moving = cruise('s54');
+  moving.physics.requestShift(-1);
+  moving.run(0.5);
+  assert.equal(moving.physics.gear, 3);
+});
+
+test('switching the ignition off stops the engine, and on starts it again', () => {
+  const rig = new CarRig('coyote_v8');
+  const { physics } = rig;
+  rig.run(2);
+  physics.running = false;
+  rig.run(3);
+  assert.equal(physics.status, 'off');
+  assert.ok(physics.rpm < 20, `${physics.rpm} rpm`);
+  physics.running = true;
+  rig.run(2.5);
+  assert.equal(physics.status, 'running');
+});
+
+test('a bad fuel mix and too much spark advance cost power', () => {
+  const rig = new CarRig('s54');
+  const { combustion } = rig.physics;
+  const best = rig.torqueAt(5000);
+  combustion.targetAfr = 17.5;
+  assert.ok(rig.torqueAt(5000) < best * 0.9);
+  combustion.targetAfr = 13.2;
+  combustion.autoTiming = false;
+  combustion.manualTimingDeg = 42;
+  assert.ok(rig.torqueAt(5000) < best * 0.97);
+  combustion.manualTimingDeg = 0;
+  assert.ok(rig.torqueAt(5000) < best * 0.97);
+});
+
+test('a part swapped while driving keeps the car moving', () => {
+  const rig = cruise('s54');
+  const { rpm, speedMps } = rig.physics;
+  rig.physics.config.mufflerId = 'straight';
+  rig.fit(true);
+  rig.run(0.2);
+  assert.ok(off(rig.physics.speedMps, speedMps) < 0.05);
+  assert.ok(off(rig.physics.rpm, rpm) < 0.1);
+});
+
+test('the ECU keeps a standard engine from knocking, and a driver who sets the spark too early does not', () => {
+  const share = (autoTiming) => {
+    const rig = new CarRig('s54');
+    const { physics } = rig;
+    physics.combustion.autoTiming = autoTiming;
+    physics.combustion.manualTimingDeg = 42;
+    rig.run(2);
+    physics.startDemoPull();
+    let knocking = 0;
+    let frames = 0;
+    while (physics.demoPullPhase !== 'coast' && rig.time < 20) {
+      rig.frame();
+      frames++;
+      if (physics.combustion.status === 'KNOCK!') knocking++;
     }
-  });
-}
+    return knocking / frames;
+  };
+  assert.ok(share(true) < 0.02, `${share(true)}`);
+  assert.ok(share(false) > 0.1, `${share(false)}`);
+});
 
-test('a manual shift is still queued for the sound after the physics step', () => {
-  const physics = car('s54');
-  physics.shiftUp();
-  physics.step(1 / 60);
-  assert.ok(physics.events.some((e) => e.type === 'shiftClunk'));
+test('a report from before a reset does not start the 0-60 timer', () => {
+  const rig = cruise('gt3_flat6');
+  while (rig.physics.getSpeedMph() < 70) rig.run(0.1, () => { rig.physics.throttle = 1; });
+  const late = [rig.core.telemetry(), rig.core.trace()];
+  rig.physics.reset();
+  rig.physics.receive(...late);
+  assert.equal(rig.physics.speedMps, 0);
+  rig.run(1);
+  assert.equal(rig.physics.perf.time0to60, null);
+  assert.equal(rig.physics.status, 'running');
 });

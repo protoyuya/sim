@@ -1,4 +1,6 @@
-// Live Dyno Torque (Nm) & Horsepower (HP) Graph Canvas
+// Full-throttle torque (Nm) and power (HP) of the current build, measured by js/audio/dyno-worker.js,
+// and what the engine is making right now.
+const hpAt = (rpm, nm) => (nm * rpm) / 7127;
 
 function setupCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1;
@@ -17,14 +19,12 @@ function setupCanvas(canvas) {
 export class DynoGraphView {
   constructor(canvas) {
     this.canvas = canvas;
+    this.curve = null; // the last measured one stays up while a new build is on the dyno
   }
 
   render(physics) {
     const { ctx, w, h } = setupCanvas(this.canvas);
     const eng = physics.engine;
-    const modMult =
-      physics.intake.torqueMult * physics.headers.torqueMult * physics.midpipe.torqueMult;
-
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#090c12';
     ctx.fillRect(0, 0, w, h);
@@ -36,24 +36,14 @@ export class DynoGraphView {
     const gw = w - padL - padR;
     const gh = h - padT - padB;
 
-    // Sample full WOT Torque (Nm) & HP curves from idle to redline
-    const steps = 60;
+    if (physics.dynoCurve) this.curve = physics.dynoCurve;
     const minRpm = eng.idleRpm;
     const maxRpm = eng.redlineRpm;
-    let peakNm = 100;
-    let peakHp = 100;
-    const pts = [];
-
-    for (let i = 0; i <= steps; i++) {
-      const rpm = minRpm + (i / steps) * (maxRpm - minRpm);
-      const nm = physics.interpolateTorque(rpm) * modMult;
-      const hp = (nm * rpm) / 7127;
-      if (nm > peakNm) peakNm = nm;
-      if (hp > peakHp) peakHp = hp;
-      pts.push({ rpm, nm, hp });
-    }
-
-    const yMax = Math.ceil(Math.max(peakNm, peakHp) * 1.12 / 100) * 100;
+    const pts = (this.curve || []).map(([rpm, nm]) => ({ rpm, nm: Math.max(0, nm), hp: Math.max(0, hpAt(rpm, nm)) }));
+    const peakNm = Math.max(0, ...pts.map((p) => p.nm));
+    const peakHp = Math.max(0, ...pts.map((p) => p.hp));
+    const xAt = (rpm) => padL + Math.max(0, Math.min(1, (rpm - minRpm) / (maxRpm - minRpm))) * gw;
+    const yMax = Math.ceil(Math.max(100, peakNm, peakHp) * 1.12 / 100) * 100;
 
     // Grid lines
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
@@ -82,10 +72,11 @@ export class DynoGraphView {
       ctx.fillText(`${rpmLbl}k`, x, h - 6);
     }
 
-    // Draw Torque curve (cyan)
+    // Torque (cyan) and power (orange), faint while the new build is being measured
+    ctx.globalAlpha = physics.dynoCurve ? 1 : 0.35;
     ctx.beginPath();
     for (let i = 0; i < pts.length; i++) {
-      const x = padL + (i / steps) * gw;
+      const x = xAt(pts[i].rpm);
       const y = padT + gh - (pts[i].nm / yMax) * gh;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -94,10 +85,9 @@ export class DynoGraphView {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Draw Horsepower curve (orange)
     ctx.beginPath();
     for (let i = 0; i < pts.length; i++) {
-      const x = padL + (i / steps) * gw;
+      const x = xAt(pts[i].rpm);
       const y = padT + gh - (pts[i].hp / yMax) * gh;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
@@ -106,21 +96,12 @@ export class DynoGraphView {
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    // Live RPM cursor & current live output dot (reflects real turbo boost lag, AFR/knock & ignition state!)
-    const curFrac = Math.max(0, Math.min(1, (physics.rpm - minRpm) / Math.max(500, maxRpm - minRpm)));
-    const curX = padL + curFrac * gw;
-    const boostFactor =
-      physics.intake.forcedInduction === 'turbo'
-        ? 0.62 + 0.58 * Math.max(0, physics.boostPsi / Math.max(1, physics.intake.maxBoostPsi))
-        : 1.0;
-    const liveNm = physics.running
-      ? physics.interpolateTorque(physics.rpm) *
-        modMult *
-        boostFactor *
-        physics.combustion.combustionEfficiency *
-        physics.load
-      : 0;
-    const liveHp = (liveNm * physics.rpm) / 7127;
+    ctx.globalAlpha = 1;
+
+    // What the engine makes at this moment
+    const curX = xAt(physics.rpm);
+    const liveNm = Math.max(0, physics.torqueNm);
+    const liveHp = hpAt(physics.rpm, liveNm);
     const liveHpY = padT + gh - Math.min(1, liveHp / yMax) * gh;
     const liveNmY = padT + gh - Math.min(1, liveNm / yMax) * gh;
 
@@ -146,9 +127,9 @@ export class DynoGraphView {
     ctx.font = '700 10px "JetBrains Mono", monospace';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#f97316';
-    ctx.fillText(`HP ${Math.round(liveHp)} (PEAK ${Math.round(peakHp)})`, padL + 6, padT + 10);
+    ctx.fillText(`HP ${Math.round(liveHp)} (PEAK ${physics.dynoCurve ? Math.round(peakHp) : '...'})`, padL + 6, padT + 10);
     ctx.fillStyle = '#38bdf8';
     ctx.textAlign = 'right';
-    ctx.fillText(`TQ ${Math.round(liveNm)} Nm (PEAK ${Math.round(peakNm)})`, padL + gw - 4, padT + 10);
+    ctx.fillText(`TQ ${Math.round(liveNm)} Nm (PEAK ${physics.dynoCurve ? Math.round(peakNm) : '...'})`, padL + gw - 4, padT + 10);
   }
 }

@@ -1,51 +1,64 @@
-// Turns the car on the workbench (js/presets.js + the exhaust and intake choices) into the numbers
-// that the gas simulation in wasm-engine/gas-sim needs.
+// Turns the car on the workbench (js/presets.js and the chosen parts) into the numbers that the simulation
+// in wasm-engine/gas-sim needs.
+import { AERO_SETUPS } from '../presets.js';
 
 // Scalar layout of the spec buffer. Same order as readSpec() in wasm-engine/gas-sim/gas_sim.cpp.
 export const SPEC_FIELDS = [
   'rotary', 'litres', 'boreStroke', 'compression', 'rodRatio', 'idle', 'redline', 'inertia',
-  'breath', 'evo', 'evc', 'ivo', 'ivc', 'friction', 'burnVar', 'burnDur', 'headerDia',
+  'breath', 'evo', 'evc', 'ivo', 'ivc', 'camPhase', 'friction', 'heat', 'fuelCooling', 'burnVar', 'burnDur', 'headerDia',
   'crossAfter', 'crossMix', 'steep', 'exNoise', 'airHz', 'runnerLen', 'plenum', 'ductLen',
-  'blown', 'boostBar', 'spool', 'whistle', 'crackle', 'exLevel', 'inLevel', 'mechLevel', 'gearWhine',
-  'block0', 'block1', 'block2',
+  'blown', 'flutter', 'electric', 'boostBar', 'spool', 'whistle', 'motorW', 'crackle',
+  'exLevel', 'inLevel', 'mechLevel', 'gearWhine', 'block0', 'block1', 'block2',
+  'mass', 'grip', 'driven', 'cdA', 'clA', 'efficiency', 'shiftTime', 'wheelR', 'manual', 'gears',
+  'ratioR', 'ratio1', 'ratio2', 'ratio3', 'ratio4', 'ratio5', 'ratio6', 'ratio7', 'ratio8',
 ];
 
 const MAX_CYL = 16;
 const MAX_PIPES = 8;
 const PSI_TO_BAR = 0.0689476;
-const WHEEL_RADIUS_M = 0.325;
+export const WHEEL_RADIUS_M = 0.325;
 
 const BLOWN = { none: 0, turbo: 1, supercharger: 2 };
-const MIC = { behind_car: 0, engine_bay: 1, driver_seat: 2, far_behind: 3 };
-export const EVENT = { pop: 0, flutter: 1, cancelFlutter: 2, clunk: 3, grind: 4 };
 
 // What presets.js does not hold: which side each cylinder exhales into (in firing order), cam timing in
 // degrees after firing TDC, and exhaust sizes. Cam timing and sizes are estimates for the engine type.
-const ROAD = { evo: 122, evc: 380, ivo: 341, ivc: 598, breath: 1.15, burnVar: 0.035, burnDur: 52, friction: 1 };
+const ROAD = { evo: 122, evc: 380, ivo: 341, ivc: 598, breath: 1.15, burnVar: 0.035, burnDur: 52, friction: 1, heat: 1, driven: 0.72 };
 const F1 = {
-  evo: 112, evc: 396, ivo: 324, ivc: 612, breath: 1.35, burnVar: 0.05, burnDur: 60, friction: 1.7,
+  evo: 112, evc: 396, ivo: 324, ivc: 612, breath: 1.35, burnVar: 0.05, burnDur: 60, friction: 1.7, heat: 1, driven: 0.52, inertia: 0.045,
   boreStroke: 2.3, rodRatio: 2.6, runner: 0.13, plenum: 9, duct: 0.25, pipeMm: 74, race: true, block: [1400, 2900, 5200],
 };
+const DRIVER_KG = 80;
 const EVEN_BANKS = [0, 1];
 // 1-5-4-8-6-3-7-2 on a cross-plane crank: each bank fires unevenly, and that is the V8 burble.
 const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
 const TUNING = {
-  s54: { ...ROAD, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2, runner: 0.3 },
-  s65_v8: { ...ROAD, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1, runner: 0.24 },
-  gt3_flat6: { ...ROAD, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, breath: 1.2, runner: 0.26, block: [1100, 2400, 4300] },
-  jz2_gte: { ...ROAD, banks: [0], evo: 128, evc: 374, ivo: 346, ivc: 588, breath: 1, pipeMm: 89, steep: 1.0, runner: 0.34 },
-  coyote_v8: { ...ROAD, banks: CROSS_PLANE, evo: 118, evc: 384, ivo: 338, burnVar: 0.05, breath: 1.05, pipeMm: 68, steep: 0.9, runner: 0.36 },
+  s54: { ...ROAD, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
+    breath: 1.09, runner: 0.37, ivo: 338, evc: 382, ivc: 612, heat: 1.07, friction: 0.82, camPhase: 34 },
+  s65_v8: { ...ROAD, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
+    breath: 1.12, runner: 0.24, ivo: 341, evc: 380, ivc: 598, camPhase: 30 },
+  gt3_flat6: { ...ROAD, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
+    breath: 1.36, runner: 0.37, ivo: 336, evc: 383, ivc: 593, heat: 1.02, friction: 0.78, camPhase: 6 },
+  jz2_gte: { ...ROAD, inertia: 0.21, banks: [0], evo: 128, pipeMm: 89, steep: 1.0,
+    breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
+  coyote_v8: { ...ROAD, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
+    breath: 1.08, runner: 0.42, ivo: 329, evc: 390, ivc: 595, heat: 0.99, camPhase: 34 },
   rotary_13b: {
-    ...ROAD, rotary: true, banks: [0], evo: 112, evc: 366, ivo: 358, ivc: 592, breath: 1.1, burnVar: 0.08, burnDur: 66,
-    pipeMm: 76, steep: 1.4, boreStroke: 1, runner: 0.32, headerMm: 50, headerLen: 0.58,
-  },
-  ferrari_f136: { ...ROAD, banks: EVEN_BANKS, breath: 1.2, pipeMm: 64, steep: 1.15, runner: 0.24 },
-  lexus_lfa_v10: { ...ROAD, banks: EVEN_BANKS, breath: 1.2, pipeMm: 66, steep: 1.1, runner: 0.24 },
-  f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35 },
-  f1_v10_2004: { ...F1, banks: EVEN_BANKS, steep: 1.4 },
-  f1_v8_2012: { ...F1, banks: EVEN_BANKS, steep: 1.4 },
-  f1_v6_hybrid: { ...F1, banks: [0], breath: 1.2, evo: 118, evc: 388, ivo: 334, ivc: 600, steep: 1.1 },
+    ...ROAD, inertia: 0.13, rotary: true, banks: [0], evo: 112, burnVar: 0.08, burnDur: 66,
+    pipeMm: 76, steep: 1.4, boreStroke: 1, headerMm: 50, headerLen: 0.58,
+    breath: 0.93, runner: 0.24, ivo: 345, evc: 375, ivc: 601, heat: 0.88, friction: 1.17 },
+  ferrari_f136: { ...ROAD, fuelCooling: 0.08, driven: 0.82, inertia: 0.24, banks: EVEN_BANKS, pipeMm: 64, steep: 1.15,
+    breath: 1.21, runner: 0.31, ivo: 328, evc: 389, ivc: 588, heat: 1.04, friction: 0.81, camPhase: 26 },
+  lexus_lfa_v10: { ...ROAD, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
+    breath: 1.21, runner: 0.24, ivo: 327, evc: 390, ivc: 598, heat: 1.02, friction: 1.04, camPhase: 14 },
+  f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35,
+    breath: 1.41, runner: 0.14, ivo: 318, evc: 400, ivc: 602, heat: 1.08, friction: 1.68 },
+  f1_v10_2004: { ...F1, banks: EVEN_BANKS, steep: 1.4,
+    breath: 1.82, runner: 0.16, ivo: 315, evc: 403, ivc: 615, heat: 1.08, friction: 1.44 },
+  f1_v8_2012: { ...F1, banks: EVEN_BANKS, steep: 1.4,
+    breath: 2.0, runner: 0.15, ivo: 316, evc: 401, ivc: 602, heat: 1.12, friction: 1.1 },
+  f1_v6_hybrid: { ...F1, fuelCooling: 0.15, banks: [0], evo: 118, steep: 1.1, motorW: 120000,
+    breath: 1.17, runner: 0.13, ivo: 340, evc: 384, ivc: 587, heat: 0.88, friction: 1.66 },
 };
 
 // Relative header lengths, in firing order.
@@ -111,10 +124,10 @@ function buildExhaust(physics, tune, turbo) {
   return { pipes, crossAfter };
 }
 
-export function buildGasSimSpec(physics) {
+export function buildSimSpec(physics) {
   const eng = physics.engine;
   const { intake, headers, midpipe, muffler, transmission, config } = physics;
-  const tune = TUNING[eng.id] || { ...ROAD, banks: [0], pipeMm: 60, steep: 1, runner: 0.3 };
+  const tune = TUNING[eng.id];
   const litres = parseFloat(eng.displacement);
   const turbo = intake.forcedInduction === 'turbo';
   const cast = headers.id === 'cast';
@@ -124,6 +137,7 @@ export function buildGasSimSpec(physics) {
   const headerDia = ((tune.headerMm || eng.sound.primaryDiaMm || 45) / 1000) * config.pipeDiaScale * (cast ? 0.92 : 1);
   const { pipes, crossAfter } = buildExhaust(physics, tune, turbo);
   const itb = intake.id === 'itb';
+  const aero = AERO_SETUPS[eng.sound.defaultAero];
   const block = tune.block || [850, 1900, 3600];
 
   const scalars = {
@@ -134,14 +148,16 @@ export function buildGasSimSpec(physics) {
     rodRatio: tune.rodRatio || (eng.rodLenMm ? eng.rodLenMm / eng.strokeMm : 1.7),
     idle: eng.idleRpm,
     redline: eng.redlineRpm,
-    // Everything that turns with the crank. Lighter flywheels let the idle hunt a little more.
-    inertia: (tune.race ? 0.012 : 0.05) * litres * (0.55 + 0.45 * physics.flywheel.inertiaMult) * (tune.rotary ? 1.6 : 1),
+    inertia: tune.inertia * physics.flywheel.inertiaMult,
     breath: tune.breath,
     evo: tune.evo,
     evc: tune.evc,
     ivo: tune.ivo,
     ivc: tune.ivc,
+    camPhase: tune.camPhase || 0,
     friction: tune.friction,
+    heat: tune.heat,
+    fuelCooling: tune.fuelCooling || 0.05,
     burnVar: tune.burnVar,
     burnDur: tune.burnDur,
     headerDia,
@@ -154,9 +170,12 @@ export function buildGasSimSpec(physics) {
     plenum: tune.plenum || litres * (itb ? 0.9 : 1.2),
     ductLen: tune.duct || (itb ? 0.22 : 0.45),
     blown: BLOWN[intake.forcedInduction] || 0,
-    boostBar: intake.maxBoostPsi * PSI_TO_BAR,
+    flutter: eng.turboFlutter ? 1 : 0,
+    electric: intake.id === 'f1_turbo' ? 1 : 0,
+    boostBar: physics.maxBoostPsi * PSI_TO_BAR,
     spool: tune.race ? 0.8 : 1.25,
     whistle: 0.45,
+    motorW: tune.motorW || 0,
     crackle: midpipe.popChance * 0.75,
     exLevel: midpipe.volumeMult * muffler.volumeMult,
     inLevel: 0.12 + 0.5 * intake.intakeGain,
@@ -165,7 +184,19 @@ export function buildGasSimSpec(physics) {
     block0: block[0],
     block1: block[1],
     block2: block[2],
+    mass: eng.curbWeightKg + (tune.race ? 0 : DRIVER_KG),
+    grip: eng.tireGrip,
+    driven: tune.driven,
+    cdA: aero.cd * aero.frontalArea,
+    clA: aero.cl * aero.frontalArea,
+    efficiency: tune.race ? 0.94 : 0.88,
+    shiftTime: transmission.shiftTimeMs / 1000,
+    wheelR: WHEEL_RADIUS_M,
+    manual: transmission.type === 'manual' ? 1 : 0,
+    gears: transmission.gears.length - 1,
+    ratioR: transmission.reverseRatio * config.finalDrive,
   };
+  for (let g = 1; g <= 8; g++) scalars[`ratio${g}`] = (transmission.gears[g] || 0) * config.finalDrive;
 
   const cylinders = buildCylinders(eng, tune, headers.id, headerLen);
   const out = new Float64Array(SPEC_FIELDS.length + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * 4);
@@ -179,41 +210,4 @@ export function buildGasSimSpec(physics) {
   out[at++] = pipes.length;
   pipes.forEach((p, i) => out.set(p, at + i * 4));
   return out;
-}
-
-// The part of the drive buffer that changes every frame. Same order as readDrive() and update() in gas_sim.cpp.
-export function buildGasSimDrive(physics, volume) {
-  const ratio = Math.abs(physics.getGearRatio()) * physics.config.finalDrive;
-  const wheelHz = Math.abs(physics.speedMps) / (2 * Math.PI * WHEEL_RADIUS_M);
-  const maxBoost = Math.max(1, physics.intake.maxBoostPsi);
-  return [
-    physics.rpm,
-    physics.pedalThrottle,
-    physics.intake.forcedInduction === 'none' ? 0 : Math.min(maxBoost, physics.boostPsi) * PSI_TO_BAR * 1e5,
-    physics.intake.forcedInduction === 'turbo' ? Math.max(0, Math.min(1.1, (physics.turboRpm - 14000) / 116000)) : 0,
-    Math.abs(physics.speedMps),
-    wheelHz * ratio * 23, // 23 teeth on the driven side of the input shaft
-    physics.running ? 1 : 0,
-    physics.limiterActive || physics.ignitionCutTimer > 0 ? 1 : 0,
-    volume,
-    MIC[physics.config.listenerId] ?? 0,
-  ];
-}
-
-export function toGasSimEvent(ev) {
-  switch (ev.type) {
-    case 'overrunPop':
-    case 'upshiftPop':
-      return [EVENT.pop, ev.intensity];
-    case 'bovFlutter':
-      return [EVENT.flutter, ev.intensity];
-    case 'bovCancel':
-      return [EVENT.cancelFlutter, 0];
-    case 'shiftClunk':
-      return [EVENT.clunk, ev.intensity];
-    case 'gearGrind':
-      return [EVENT.grind, ev.intensity];
-    default:
-      return null;
-  }
 }

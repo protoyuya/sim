@@ -124,7 +124,7 @@ function loadSettings() {
     const data = JSON.parse(raw);
     if (data.config && typeof data.config === 'object') {
       if (data.config.engineId && ENGINES[data.config.engineId]) {
-        physics.applyEngineDefaults(data.config.engineId, true); // the saved parts below go on top
+        physics.applyEngineDefaults(data.config.engineId); // the saved parts below go on top
       }
       if (data.config.intakeId && INTAKES[data.config.intakeId]) physics.config.intakeId = data.config.intakeId;
       if (data.config.headersId && EXHAUST_HEADERS[data.config.headersId]) physics.config.headersId = data.config.headersId;
@@ -179,9 +179,6 @@ async function ensureAudioStarted() {
     try {
       await sound.init();
       audioStarted = true;
-      physics.running = true;
-      sound.applyConfig(physics);
-      updateIgnitionUI();
     } catch (err) {
       console.error('Audio init failed:', err);
     }
@@ -190,17 +187,18 @@ async function ensureAudioStarted() {
   }
 }
 
+const IGNITION_LABELS = {
+  off: 'IGNITION OFF',
+  loading: 'STARTING...',
+  cranking: 'STARTING...',
+  running: 'ENGINE ON',
+};
+
 function updateIgnitionUI() {
-  if (audioStarted && physics.running) {
-    ignitionBtn.classList.add('running');
-    ignitionLabel.textContent = 'ENGINE ON';
-  } else if (audioStarted && !physics.running) {
-    ignitionBtn.classList.remove('running');
-    ignitionLabel.textContent = 'IGNITION OFF';
-  } else {
-    ignitionBtn.classList.remove('running');
-    ignitionLabel.textContent = 'START ENGINE';
-  }
+  const label = !audioStarted && physics.status === 'off' ? 'START ENGINE' : IGNITION_LABELS[physics.status];
+  if (ignitionLabel.textContent === label) return;
+  ignitionLabel.textContent = label;
+  ignitionBtn.classList.toggle('running', physics.status === 'running');
 }
 
 const pedals = new PedalController({
@@ -447,6 +445,7 @@ function initControls() {
     const val = Number(afrSlider.value);
     physics.combustion.targetAfr = val;
     afrVal.textContent = `${val.toFixed(1)} : 1`;
+    sound.applyConfig(physics);
     saveSettings();
   });
 
@@ -456,6 +455,7 @@ function initControls() {
     timingVal.textContent = autoTimingToggle.checked
       ? 'AUTO'
       : `${physics.combustion.manualTimingDeg}° BTDC`;
+    sound.applyConfig(physics);
     saveSettings();
   });
 
@@ -465,6 +465,7 @@ function initControls() {
     if (!physics.combustion.autoTiming) {
       timingVal.textContent = `${deg}° BTDC`;
     }
+    sound.applyConfig(physics);
     saveSettings();
   });
 
@@ -483,7 +484,6 @@ function initControls() {
       await ensureAudioStarted();
     } else {
       physics.running = !physics.running;
-      updateIgnitionUI();
     }
   });
 
@@ -621,7 +621,7 @@ function frame(now) {
   cluster.render(physics, sound.analyser);
   dynoGraph.render(physics);
   cutaway.render(dt, physics);
-  physics.events.length = 0; // the sound has seen them
+  updateIgnitionUI();
   updateShiftLights();
   updateActiveGearUI();
 
