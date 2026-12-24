@@ -8,7 +8,7 @@ export const BLOCK = 128;
 
 // What the simulation reports. Same order as measure() in wasm-engine/gas-sim/gas_sim.cpp.
 export const TELEMETRY = [
-  'clockS', 'rpm', 'throttle', 'manifoldPsi', 'turboSpeed', 'torqueNm', 'speedMps', 'gear', 'shifting', 'limiter',
+  'clockS', 'rpm', 'throttle', 'manifoldPsi', 'turboHz', 'torqueNm', 'speedMps', 'gear', 'shifting', 'limiter',
   'running', 'dragN', 'downforceN', 'distanceM', 'slip', 'accelMps2', 'airMg', 'sparkAdvanceDeg', 'cylinderDeg',
   'cylinderBar', 'knock', 'misfire', 'sparking', 'launchHold',
 ];

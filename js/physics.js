@@ -339,7 +339,7 @@ export class DrivetrainPhysics {
     this.launchHold = get('launchHold') === 1;
     this.torqueNm = get('torqueNm');
     this.boostPsi = get('manifoldPsi');
-    this.turboRpm = this.intake.forcedInduction === 'turbo' ? 14000 + get('turboSpeed') * 116000 : 0;
+    this.turboRpm = get('turboHz') * 60;
     this.dragN = get('dragN');
     this.downforceN = get('downforceN');
 

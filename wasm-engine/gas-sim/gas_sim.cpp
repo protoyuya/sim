@@ -8,7 +8,7 @@
 namespace {
 
 constexpr int MAX_CYL = 16, MAX_PIPES = 12, PIPE_FIELDS = 8, BLOCK = 128;
-constexpr int SCALARS = 65;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
+constexpr int SCALARS = 70;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
 constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * PIPE_FIELDS;
 constexpr int FADE = static_cast<int>(gas::SR * 0.06);
 
@@ -39,8 +39,13 @@ Spec readSpec() {
     s.itb = *p++ > 0.5;
     s.boxLeak = *p++;
     s.blown = static_cast<gas::Blown>(static_cast<int>(*p++));
-    s.flutter = *p++ > 0.5;
     s.electric = *p++ > 0.5;
+    s.turbos = *p++ > 1.5 ? 2 : 1;
+    s.switchRpm = *p++;
+    s.shaftHz = *p++;
+    s.vented = *p++ > 0.5;
+    s.direct = *p++ > 0.5;
+    s.timingTeeth = *p++;
     for (double* f : {&s.boostBar, &s.spool, &s.whistle, &s.motorW, &s.crackle, &s.exLevel, &s.inLevel, &s.mechLevel,
                       &s.gearWhine, &s.block[0], &s.block[1], &s.block[2]})
         *f = *p++;
@@ -129,7 +134,7 @@ EXPORT(measure) void measure() {
     const gas::Engine& e = *engine;
     const gas::Drivetrain& c = e.car;
     const double t[] = {
-        clockS, e.rpm(), e.throttle(), (e.manifoldPa() - gas::PATM) / 6894.76, e.turboSpeed(), e.torque(),
+        clockS, e.rpm(), e.throttle(), (e.manifoldPa() - gas::PATM) / 6894.76, e.turboHz(), e.torque(),
         c.vel * (c.reversing ? -1 : 1), static_cast<double>(c.shownGear()), c.shifting ? 1.0 : 0.0, e.limiter() ? 1.0 : 0.0,
         e.running() ? 1.0 : 0.0, c.drag, c.downforce, c.distance, c.slip, c.accel, e.airPerCylinderMg(), e.sparkAdvance(),
         e.cylinderDeg(), e.cylinderBar(), e.knockLevel(), e.misfireLevel(), e.sparking() ? 1.0 : 0.0, c.launchHold ? 1.0 : 0.0,

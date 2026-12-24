@@ -21,6 +21,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - Every part, slider and ECU setting changes the simulation, and so both the sound and the measured power curve. Power and torque of the standard cars are within 8% of the figures quoted for the real ones.
   - A recorded echo of a real exhaust system (from engine-sim) is mixed in.
   - Loudness is real as well: a straight pipe, an open airbox or full throttle is louder than stock or idle. Half of the difference is taken out so that speakers can play it.
+  - Valves, injectors, pistons and the cam drive each knock on the block at their own moment. The turbo is spun by the exhaust, needs time to build boost, and lets it out when you lift off; the Supra and the RX-7 have a second one that joins at higher revs.
 - **Seven listening positions**: engine bay, driver's seat, right behind the exhaust, far behind trackside, and standing 3 m behind, beside or in front of the car.
 - **Live 4-Stroke Combustion View**:
   - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.
