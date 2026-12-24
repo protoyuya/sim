@@ -28,15 +28,15 @@ export class DrivetrainPhysics {
   constructor() {
     this.config = {
       engineId: 's54',
-      intakeId: 'itb',
-      headersId: 'unequal',
-      midpipeId: 'sport_cat',
-      mufflerId: 'titanium',
+      intakeId: 'stock',
+      headersId: 's54_us',
+      midpipeId: 'stock_cat',
+      mufflerId: 'stock',
       runnerLenScale: 1.0, // 0.6x to 1.5x primary header runner length
       pipeDiaScale: 1.0, // 0.8x to 1.3x primary diameter
       transmissionId: 'getrag_420g',
       finalDrive: 3.62,
-      flywheelId: 'lightweight',
+      flywheelId: 'dual_mass',
       listenerId: 'behind_car',
       autoClutch: true,
       autoBlip: true,

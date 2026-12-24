@@ -11,6 +11,7 @@ import {
 } from './presets.js';
 import { DrivetrainPhysics } from './physics.js';
 import { SoundEngine } from './audio/sound-engine.js';
+import { headerSize } from './audio/sim-spec.js';
 import { InstrumentCluster } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
 import { isDrivingKey, releaseFocusAfterPointerChange } from './ui/keyboard.js';
@@ -104,6 +105,7 @@ let blipTimer = 0;
 function saveSettings() {
   try {
     const payload = {
+      stockDefaults: true,
       config: { ...physics.config },
       volume: Number(volumeSlider.value),
       userMuted: sound.muted,
@@ -126,15 +128,17 @@ function loadSettings() {
       if (data.config.engineId && ENGINES[data.config.engineId]) {
         physics.applyEngineDefaults(data.config.engineId); // the saved parts below go on top
       }
-      if (data.config.intakeId && INTAKES[data.config.intakeId]) physics.config.intakeId = data.config.intakeId;
-      if (data.config.headersId && EXHAUST_HEADERS[data.config.headersId]) physics.config.headersId = data.config.headersId;
-      if (data.config.midpipeId && EXHAUST_MIDPIPES[data.config.midpipeId]) physics.config.midpipeId = data.config.midpipeId;
-      if (data.config.mufflerId && EXHAUST_MUFFLERS[data.config.mufflerId]) physics.config.mufflerId = data.config.mufflerId;
-      if (data.config.transmissionId && TRANSMISSIONS[data.config.transmissionId]) physics.config.transmissionId = data.config.transmissionId;
-      if (typeof data.config.finalDrive === 'number') physics.config.finalDrive = data.config.finalDrive;
-      if (data.config.flywheelId) physics.config.flywheelId = data.config.flywheelId;
-      if (typeof data.config.runnerLenScale === 'number') physics.config.runnerLenScale = data.config.runnerLenScale;
-      if (typeof data.config.pipeDiaScale === 'number') physics.config.pipeDiaScale = data.config.pipeDiaScale;
+      // Older settings hold the tuned parts that cars used to start with, not a choice, so those stay stock
+      const parts = data.stockDefaults ? data.config : {};
+      if (parts.intakeId && INTAKES[parts.intakeId]) physics.config.intakeId = parts.intakeId;
+      if (parts.headersId && EXHAUST_HEADERS[parts.headersId]) physics.config.headersId = parts.headersId;
+      if (parts.midpipeId && EXHAUST_MIDPIPES[parts.midpipeId]) physics.config.midpipeId = parts.midpipeId;
+      if (parts.mufflerId && EXHAUST_MUFFLERS[parts.mufflerId]) physics.config.mufflerId = parts.mufflerId;
+      if (parts.transmissionId && TRANSMISSIONS[parts.transmissionId]) physics.config.transmissionId = parts.transmissionId;
+      if (typeof parts.finalDrive === 'number') physics.config.finalDrive = parts.finalDrive;
+      if (parts.flywheelId) physics.config.flywheelId = parts.flywheelId;
+      if (typeof parts.runnerLenScale === 'number') physics.config.runnerLenScale = parts.runnerLenScale;
+      if (typeof parts.pipeDiaScale === 'number') physics.config.pipeDiaScale = parts.pipeDiaScale;
       if (data.config.listenerId && LISTENER_POSITIONS[data.config.listenerId]) physics.config.listenerId = data.config.listenerId;
       if (typeof data.config.autoClutch === 'boolean') physics.config.autoClutch = data.config.autoClutch;
       if (typeof data.config.autoBlip === 'boolean') physics.config.autoBlip = data.config.autoBlip;
@@ -338,12 +342,11 @@ function syncUIWithConfig() {
   mufflerSelect.value = cfg.mufflerId;
   mufflerDesc.textContent = physics.muffler.description;
 
-  const baseRunnerMm = Math.round(((physics.engine.sound.runnerLenM && physics.engine.sound.runnerLenM[0]) || 0.54) * 1000);
-  const baseDiaMm = physics.engine.sound.primaryDiaMm || 45.0;
+  const { lengthM, diameterM } = headerSize(physics);
   runnerLenSlider.value = String(Math.round((cfg.runnerLenScale || 1.0) * 100));
   pipeDiaSlider.value = String(Math.round((cfg.pipeDiaScale || 1.0) * 100));
-  runnerLenVal.textContent = `${Math.round(baseRunnerMm * (cfg.runnerLenScale || 1.0))} mm`;
-  pipeDiaVal.textContent = `${(baseDiaMm * (cfg.pipeDiaScale || 1.0)).toFixed(1)} mm`;
+  runnerLenVal.textContent = `${Math.round(1000 * lengthM * (cfg.runnerLenScale || 1.0))} mm`;
+  pipeDiaVal.textContent = `${(1000 * diameterM * (cfg.pipeDiaScale || 1.0)).toFixed(1)} mm`;
 
   transSelect.value = cfg.transmissionId;
   transDesc.textContent = physics.transmission.description;
