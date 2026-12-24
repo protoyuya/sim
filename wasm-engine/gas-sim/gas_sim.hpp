@@ -21,7 +21,7 @@
 
 namespace gas {
 
-constexpr double TEXH = 850;                // K, the exhaust gas that the pipes' volume flow is counted at
+constexpr double TEXH = 850;                // K, the exhaust gas that the pipes are laid out for
 
 // One-dimensional pressure waves running in both directions.
 struct Pipe {
@@ -135,10 +135,11 @@ struct Duct {
         drag = drag0 = s.drag * rho / 2 / (narrow * narrow);
     }
     // Hot gas is thin and fast, so it loses more pressure in the same bends.
-    void warm(double kelvin) {
+    // The volume flow is counted at the temperature of the headers.
+    void warm(double kelvin, double header) {
         pipe.warm(kelvin);
         in.Y = in.Y0 * pipe.speed; out.Y = out.Y0 * pipe.speed;
-        drag = drag0 * kelvin / TEXH;
+        drag = drag0 * TEXH * kelvin / (header * header);
     }
     // bypass: how far a valve lets the gas bypass the packing
     void arrive(double bypass) {
@@ -354,7 +355,7 @@ private:
         std::vector<int>  heads;
         OnePole tip, stream, rumble, n1, n2, air;
         double fuel = 0, popEnv = 0, popTail = 0, popAmp = 0, popRise = 0, popTau = 0.002, panL = 0.7, panR = 0.7;
-        double tipArea = 1, pj = 0, pn = 0, fIn = 0;
+        double tipArea = 1, hot = 850, pj = 0, pn = 0, fIn = 0;
     };
 
     EngineSpec spec;
@@ -494,7 +495,8 @@ private:
                 flow += share; energy += share * out;
             }
             double T = energy / flow;
-            for (auto& d : b.ducts) { T = cool(d.heat, T, flow); d.warm(d.heat.gas); }
+            b.hot = headers[b.heads[0]].heat.gas;
+            for (auto& d : b.ducts) { T = cool(d.heat, T, flow); d.warm(d.heat.gas, b.hot); }
         }
     }
 
@@ -683,9 +685,10 @@ private:
         if (A <= 1e-9) { c.Ux = 0; return; }
         double Up;
         const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-        const double md = valveFlow(c.P, c.T, c.V, Pp, TEXH, h.pipe.Z, A, Up, PATM);
+        if (Pp > c.P) A *= 0.4;                                          // the valve is a worse nozzle backwards
+        const double md = valveFlow(c.P, c.T, c.V, Pp, h.heat.gas, h.pipe.Z, A, Up, PATM);
         h.mass += md * DT; h.energy += md * DT * (md > 0 ? c.T : h.hot);
-        moveMass(c, md, TEXH, 0);
+        moveMass(c, md, h.heat.gas, 0);
         Up *= (1 + 0.04 * spec.exNoise * rng.bi());                      // turbulent jet at the valve
         c.Ux = Up; h.U += Up;
         exFlow += std::max(0.0, md) * DT * 6;
@@ -726,7 +729,8 @@ private:
     }
 
     // ---- a cylinder's own throttle ------------------------------------------------------
-    double opened() const { return std::min(1.0, (spec.itb ? 0.25 : 1.0) * (0.0004 + idleAir) + std::pow(thr, 1.7)); }
+    // Lifted off at speed, the ECU lets some air past the throttle, so that the vacuum does not get too deep.
+    double opened() const { return std::min(1.0, (spec.itb ? 0.25 : 1.0) * (0.0004 + idleAir + 0.035 * fuelCut * clampd((rpm() - 2 * spec.idle) / spec.redline, 0, 1)) + std::pow(thr, 1.7)); }
 
     // Ur: flow out of the runner into the short space behind the throttle.
     void stepThrottle(Cylinder& c, double Ur, double& boxFlow) {
@@ -817,11 +821,11 @@ private:
             Pipe& p = b.ducts[np - 1].pipe;
             const double low = b.tip.lp(p.outF), back = -low * mouth - b.stream.lp(low) * (1 - mouth);
             // A pipe end radiates the change in flow, so the lowest notes mostly stay inside.
-            double rad = p.outF - low + 0.12 * b.rumble.hp(low);
+            double rad = p.outF - low + 0.04 * b.rumble.hp(low);
             const double flow = std::fabs(p.outF - back);
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
             // Speed of the gas, m/s. Its hiss grows steeply with it
-            const double speed = (p.outF - back) * p.Y / b.tipArea * b.ducts[np - 1].heat.gas / TEXH;
+            const double speed = (p.outF - back) * p.Y / b.tipArea * b.ducts[np - 1].heat.gas / b.hot;
             rad += nz * flow * 0.022 * spec.exNoise * std::min(2.0, speed * speed / (150.0 * 150.0));
             p.send(b.fIn, back);
             rad = b.air.lp(rad);
@@ -1012,20 +1016,20 @@ public:
             double L, R, wet;
             switch (mic) {
                 case EngineBay: {
-                    const double x = 1.5 * s[2] + 2.6 * s[3] + 0.3 * s[4];
-                    L = 0.45 * exLp[0].run(s[0]) + x; R = 0.45 * exLp[1].run(s[1]) + x; wet = 0.10; break;
+                    const double x = 1.0 * s[2] + 2.0 * s[3] + 0.3 * s[4];
+                    L = 0.15 * exLp[0].run(s[0]) + x; R = 0.15 * exLp[1].run(s[1]) + x; wet = 0.10; break;
                 }
                 case Cabin: {
-                    const double x = 1.2 * inLp.run(s[2]) + 1.2 * meLp.run(s[3]) + 0.10 * s[2] + 0.8 * s[4];
-                    L = wall[0].run(s[0]) * 0.85 + 0.05 * s[0] + x; R = wall[1].run(s[1]) * 0.85 + 0.05 * s[1] + x;
+                    const double x = 0.7 * inLp.run(s[2]) + 0.8 * meLp.run(s[3]) + 0.06 * s[2] + 0.8 * s[4];
+                    L = wall[0].run(s[0]) * 0.4 + 0.03 * s[0] + x; R = wall[1].run(s[1]) * 0.4 + 0.03 * s[1] + x;
                     L += 0.9 * boom[0].run(L); R += 0.9 * boom[1].run(R); wet = 0.05; break;
                 }
                 case Trackside: {                                          // air dulls the highs, both sides blend
-                    const double m = 0.5 * (s[0] + s[1]), x = 0.25 * s[2] + 0.25 * s[3] + 0.35 * s[4];
+                    const double m = 0.5 * (s[0] + s[1]), x = 0.15 * s[2] + 0.25 * s[3] + 0.35 * s[4];
                     L = farLp[0].lp(m + 0.5 * (s[0] - m) + x); R = farLp[1].lp(m + 0.5 * (s[1] - m) + x); wet = 0.42; break;
                 }
                 case Behind: {
-                    const double x = 0.55 * s[2] + 0.8 * s[3] + 0.6 * s[4];
+                    const double x = 0.12 * s[2] + 0.8 * s[3] + 0.6 * s[4];
                     L = s[0] + x; R = s[1] + x; wet = 0.16; break;
                 }
                 default: standing(SPOTS[std::min(mic - Standing, 2)], s, L, R, wet);
@@ -1040,12 +1044,13 @@ public:
             L += wet * (f[0] + f[2] - f[3]) * 1.4; R += wet * (f[1] + f[3] - f[2]) * 1.4;
             L = dcOut[0].hp(L); R = dcOut[1].hp(R);
 
-            // A recorder's level control: idle stays audible, full throttle does not clip.
+            // A car is louder at full throttle than at idle by more than most speakers and rooms allow.
+            // This keeps half of the difference, in decibels.
             // It listens above the lowest rumble, which most speakers cannot play.
             const double hL = ears[0].hp(L), hR = ears[1].hp(R), pk = 0.5 * (hL * hL + hR * hR);
             env += (pk > env ? 0.0009 : 0.00010) * (pk - env);
             const double lvl = std::sqrt(env) + 1e-4;
-            const double g = std::pow(lvl / 0.9, -0.55) * 0.24;
+            const double g = std::pow(lvl, -0.5) * 0.23;
             gain += 0.002 * (std::min(g, 3.0) - gain);
             vol  += 0.002 * (volume - vol);
             out[2 * n]     = static_cast<float>(limit(L * gain * vol * 1.5));

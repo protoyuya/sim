@@ -508,21 +508,18 @@ export const EXHAUST_MIDPIPES = {
     id: 'stock_cat',
     name: 'OEM Catted + Resonator',
     description: 'Refined street tone, suppresses harsh frequencies and decel pops.',
-    volumeMult: 0.78,
     popChance: 0.08,
   },
   sport_cat: {
     id: 'sport_cat',
     name: 'High-Flow Sport Cat + X-Pipe',
     description: 'Crisper harmonic blending, stronger bite, and subtle overrun burbles.',
-    volumeMult: 0.96,
     popChance: 0.42,
   },
   catless: {
     id: 'catless',
     name: 'Catless Non-Resonated X-Pipe',
     description: 'Maximum flow, unmuffled upper harmonics, and aggressive overrun crackles.',
-    volumeMult: 1.15,
     popChance: 0.85,
   },
 };
@@ -532,25 +529,21 @@ export const EXHAUST_MUFFLERS = {
     id: 'stock',
     name: 'Stock OEM Muffler',
     description: 'Quiet, deep, civilized exhaust note.',
-    volumeMult: 0.72,
   },
   sport: {
     id: 'sport',
     name: 'Sport Valved Axle-Back',
     description: 'Rich resonant tone with crisp bark under full throttle.',
-    volumeMult: 0.98,
   },
   titanium: {
     id: 'titanium',
     name: 'Titanium Race Exhaust',
     description: 'Thin-wall titanium resonance: hollow metallic scream at high RPM.',
-    volumeMult: 1.12,
   },
   straight: {
     id: 'straight',
     name: 'Straight Pipe (Muffler Delete)',
     description: 'Raw, unfiltered motorsport thunder with explosive decel bangs.',
-    volumeMult: 1.28,
   },
 };
 

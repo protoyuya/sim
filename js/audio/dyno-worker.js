@@ -1,9 +1,9 @@
-// Web Worker: runs each new build on a virtual dyno. First its loudness, so that it can be fitted right away,
-// then the full-throttle torque curve.
+// Web Worker: runs each new build on a virtual dyno. First the loudness of the stock car, which the build is heard
+// against, so that it can be fitted right away. Then the full-throttle torque curve.
 import { SimCore } from './sim-core.js';
 
 const CURVE_POINTS = 15;
-const LEVEL_AT = 0.55; // share of redline
+const loudness = new Map(); // by engine
 let sim = null;
 let newest = 0;
 
@@ -14,12 +14,12 @@ self.onmessage = async ({ data }) => {
     sim = new SimCore(data.module);
     return;
   }
-  const { id, spec, idleRpm, redlineRpm, ecu } = data;
+  const { id, spec, stockSpec, engineId, idleRpm, redlineRpm, ecu } = data;
   newest = id;
   await pause(); // lets a newer build overtake this one
   if (id !== newest) return;
-  const { levels } = sim.dyno(spec, redlineRpm * LEVEL_AT, 0.4);
-  self.postMessage({ id, levels });
+  if (!loudness.has(engineId)) loudness.set(engineId, sim.loudness(stockSpec, redlineRpm));
+  self.postMessage({ id, levels: loudness.get(engineId) });
 
   const curve = [];
   const from = Math.max(idleRpm * 1.3, redlineRpm * 0.15);

@@ -24,6 +24,13 @@ const FUEL_G_PER_LITRE = 745;
 // Rows of the telemetry array.
 const T = Object.fromEntries(TELEMETRY.map((name, i) => [name, i]));
 
+// A car as it left the factory.
+export function stockCar(engineId) {
+  const car = new DrivetrainPhysics();
+  car.applyEngineDefaults(engineId);
+  return car;
+}
+
 export class DrivetrainPhysics {
   constructor() {
     this.config = {

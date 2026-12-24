@@ -1,6 +1,7 @@
 // Connects the page to the simulation on the sound thread, and the simulation to the speakers.
 import { buildSimSpec } from './sim-spec.js';
 import { RATE } from './sim-core.js';
+import { stockCar } from '../physics.js';
 
 const WASM_URL = './wasm-engine/pkg/gas_sim.wasm';
 const ECHO_URL = './assets/audio/exhaust-echo.wav';
@@ -120,7 +121,8 @@ export class SoundEngine {
     physics.dynoCurve = null;
     const { id: engineId, idleRpm, redlineRpm } = physics.engine;
     this._wanted = { id: ++this._measureId, spec, engineId, physics };
-    this._measure({ id: this._measureId, spec, idleRpm, redlineRpm, ecu: { afr, advanceDeg } });
+    const stockSpec = buildSimSpec(stockCar(engineId));
+    this._measure({ id: this._measureId, spec, stockSpec, engineId, idleRpm, redlineRpm, ecu: { afr, advanceDeg } });
   }
 
   async _measure(job) {
