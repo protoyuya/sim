@@ -7,25 +7,19 @@ import {
   TRANSMISSIONS,
   FINAL_DRIVES,
   FLYWHEELS,
-  AERO_SETUPS,
   LISTENER_POSITIONS,
 } from './presets.js';
 import { DrivetrainPhysics } from './physics.js';
-import { TRACKS, TrackDriver } from './track-driver.js';
-import { SoundEngine, AUDIO_MODES } from './audio/sound-engine.js';
+import { SoundEngine } from './audio/sound-engine.js';
 import { InstrumentCluster } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
 import { isDrivingKey, releaseFocusAfterPointerChange } from './ui/keyboard.js';
 import { EngineCutawayView } from './ui/engine-cutaway.js';
-import { ListenerMapView } from './ui/listener-map.js';
 import { DynoGraphView } from './ui/dyno-graph.js';
-import { TrackMapView } from './ui/track-map.js';
-import { CarScene3D } from './ui/scene-3d.js';
 
 const STORAGE_KEY = 'dyno_engine_sim_settings_v2';
 
 const physics = new DrivetrainPhysics();
-const trackDriver = new TrackDriver();
 const sound = new SoundEngine();
 
 const cluster = new InstrumentCluster({
@@ -35,24 +29,14 @@ const cluster = new InstrumentCluster({
 });
 
 const cutaway = new EngineCutawayView(document.getElementById('cutawayCanvas'));
-const listenerMap = new ListenerMapView(document.getElementById('listenerCanvas'), {
-  onSelectPosition: (posId) => setListenerPosition(posId),
-});
 const dynoGraph = new DynoGraphView(document.getElementById('dynoCanvas'));
-const trackMap = new TrackMapView(document.getElementById('trackMapCanvas'));
-const scene3d = new CarScene3D(document.getElementById('scene3dContainer'));
 
 // UI Elements
-const tabSimpleBtn = document.getElementById('tabSimpleBtn');
-const tabAdvancedBtn = document.getElementById('tabAdvancedBtn');
 const ignitionBtn = document.getElementById('ignitionBtn');
 const ignitionLabel = document.getElementById('ignitionLabel');
 const blipBtn = document.getElementById('blipBtn');
 const demoPullBtn = document.getElementById('demoPullBtn');
 const resetBtn = document.getElementById('resetBtn');
-const audioModeBtn = document.getElementById('audioModeBtn');
-const e2eCamBtn = document.getElementById('e2eCamBtn');
-const toggleBodyBtn = document.getElementById('toggleBodyBtn');
 const muteBtn = document.getElementById('muteBtn');
 const volumeSlider = document.getElementById('volumeSlider');
 const unitToggleBtn = document.getElementById('unitToggleBtn');
@@ -63,9 +47,8 @@ const shiftLeds = Array.from(document.querySelectorAll('#shiftLights .shift-led'
 const enginePresetGrid = document.getElementById('enginePresetGrid');
 const engineRedlineBadge = document.getElementById('engineRedlineBadge');
 const engineDesc = document.getElementById('engineDesc');
-const autoMatchBuildToggle = document.getElementById('autoMatchBuildToggle');
 
-// 2D Listener Position Elements
+// Listening Position Elements
 const listenerBadge = document.getElementById('listenerBadge');
 const listenerBtnRow = document.getElementById('listenerBtnRow');
 const listenerDesc = document.getElementById('listenerDesc');
@@ -89,28 +72,11 @@ const transBadge = document.getElementById('transBadge');
 const finalDriveSelect = document.getElementById('finalDriveSelect');
 const flywheelSelect = document.getElementById('flywheelSelect');
 
-const aeroSelect = document.getElementById('aeroSelect');
-const aeroDesc = document.getElementById('aeroDesc');
-const aeroCdBadge = document.getElementById('aeroCdBadge');
-const wingTrimSlider = document.getElementById('wingTrimSlider');
-const wingTrimVal = document.getElementById('wingTrimVal');
-const aeroDragVal = document.getElementById('aeroDragVal');
-const aeroDownforceVal = document.getElementById('aeroDownforceVal');
-const aeroPowerVal = document.getElementById('aeroPowerVal');
-
 // Performance Timer Elements
 const perf0to60 = document.getElementById('perf0to60');
 const perf0to100 = document.getElementById('perf0to100');
 const perfQuarter = document.getElementById('perfQuarter');
 const perfElapsed = document.getElementById('perfElapsed');
-
-// AI Track & City Auto-Drive Elements
-const trackSelect = document.getElementById('trackSelect');
-const trackDriveBtn = document.getElementById('trackDriveBtn');
-const trackHudBadge = document.getElementById('trackHudBadge');
-const trackSectorLabel = document.getElementById('trackSectorLabel');
-const trackLapPct = document.getElementById('trackLapPct');
-const trackProgressFill = document.getElementById('trackProgressFill');
 
 // Combustion & ECU Elements
 const cutawaySpeedSelect = document.getElementById('cutawaySpeedSelect');
@@ -134,34 +100,11 @@ const autoBlipToggle = document.getElementById('autoBlipToggle');
 
 let audioStarted = false;
 let blipTimer = 0;
-let uiMode = 'simple'; // 'simple' | 'advanced'
-
-function setUiMode(mode, { forceS54 = false } = {}) {
-  uiMode = mode === 'simple' ? 'simple' : 'advanced';
-  const isSimple = uiMode === 'simple';
-  document.body.classList.toggle('mode-simple', isSimple);
-  tabSimpleBtn.classList.toggle('active', isSimple);
-  tabSimpleBtn.setAttribute('aria-selected', String(isSimple));
-  tabAdvancedBtn.classList.toggle('active', !isSimple);
-  tabAdvancedBtn.setAttribute('aria-selected', String(!isSimple));
-
-  if (isSimple) {
-    sound.setAudioMode('gas');
-    audioModeBtn.textContent = AUDIO_MODES.gas;
-  }
-
-  if (isSimple && forceS54 && physics.config.engineId !== 's54') {
-    physics.applyEngineDefaults('s54', true);
-    syncUIWithConfig();
-    if (audioStarted) sound.applyConfig(physics);
-  }
-}
 
 function saveSettings() {
   try {
     const payload = {
       config: { ...physics.config },
-      soundMode: sound.audioMode,
       volume: Number(volumeSlider.value),
       userMuted: sound.muted,
       unit: cluster.unit,
@@ -169,9 +112,6 @@ function saveSettings() {
       autoTiming: physics.combustion.autoTiming,
       manualTimingDeg: physics.combustion.manualTimingDeg,
       cutawaySpeed: Number(cutawaySpeedSelect.value),
-      showBodyShell: scene3d.showBodyShell,
-      trackId: trackDriver.trackId,
-      uiMode,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (_) {}
@@ -184,8 +124,7 @@ function loadSettings() {
     const data = JSON.parse(raw);
     if (data.config && typeof data.config === 'object') {
       if (data.config.engineId && ENGINES[data.config.engineId]) {
-        physics.config.engineId = data.config.engineId;
-        physics.rpm = ENGINES[data.config.engineId].idleRpm;
+        physics.applyEngineDefaults(data.config.engineId, true); // the saved parts below go on top
       }
       if (data.config.intakeId && INTAKES[data.config.intakeId]) physics.config.intakeId = data.config.intakeId;
       if (data.config.headersId && EXHAUST_HEADERS[data.config.headersId]) physics.config.headersId = data.config.headersId;
@@ -194,19 +133,11 @@ function loadSettings() {
       if (data.config.transmissionId && TRANSMISSIONS[data.config.transmissionId]) physics.config.transmissionId = data.config.transmissionId;
       if (typeof data.config.finalDrive === 'number') physics.config.finalDrive = data.config.finalDrive;
       if (data.config.flywheelId) physics.config.flywheelId = data.config.flywheelId;
-      if (data.config.aeroId && AERO_SETUPS[data.config.aeroId]) physics.config.aeroId = data.config.aeroId;
-      if (typeof data.config.wingTrim === 'number') physics.config.wingTrim = data.config.wingTrim;
       if (typeof data.config.runnerLenScale === 'number') physics.config.runnerLenScale = data.config.runnerLenScale;
       if (typeof data.config.pipeDiaScale === 'number') physics.config.pipeDiaScale = data.config.pipeDiaScale;
       if (data.config.listenerId && LISTENER_POSITIONS[data.config.listenerId]) physics.config.listenerId = data.config.listenerId;
-      if (typeof data.config.autoMatchBuild === 'boolean') physics.config.autoMatchBuild = data.config.autoMatchBuild;
       if (typeof data.config.autoClutch === 'boolean') physics.config.autoClutch = data.config.autoClutch;
       if (typeof data.config.autoBlip === 'boolean') physics.config.autoBlip = data.config.autoBlip;
-    }
-    // Older saves have `audioMode`. It is ignored, so that everyone starts on the gas simulation once.
-    if (data.soundMode in AUDIO_MODES) {
-      sound.setAudioMode(data.soundMode);
-      audioModeBtn.textContent = AUDIO_MODES[sound.audioMode];
     }
     if (typeof data.volume === 'number') {
       volumeSlider.value = String(Math.max(0, Math.min(100, data.volume)));
@@ -240,18 +171,6 @@ function loadSettings() {
       cutaway.setVisualScale(data.cutawaySpeed);
       cutawaySpeedSelect.value = String(data.cutawaySpeed);
     }
-    if (typeof data.showBodyShell === 'boolean') {
-      scene3d.showBodyShell = data.showBodyShell;
-      toggleBodyBtn.textContent = data.showBodyShell ? 'Ghost Body: ON' : 'Ghost Body: OFF';
-    }
-    if (data.trackId && TRACKS[data.trackId]) {
-      trackDriver.trackId = data.trackId;
-      trackSelect.value = data.trackId;
-      trackSectorLabel.textContent = trackDriver.track.description;
-    }
-    if (data.uiMode === 'simple' || data.uiMode === 'advanced') {
-      setUiMode(data.uiMode);
-    }
   } catch (_) {}
 }
 
@@ -284,20 +203,6 @@ function updateIgnitionUI() {
   }
 }
 
-function stopTrackDriverUI() {
-  if (trackDriver.active) {
-    trackDriver.stop(physics);
-    physics.trackDriverActive = false;
-  }
-  trackDriveBtn.classList.remove('active');
-  trackDriveBtn.textContent = '▶ Auto-Drive';
-  trackHudBadge.textContent = 'STANDBY';
-  trackHudBadge.className = 'mono-pill';
-  trackSectorLabel.textContent = trackDriver.track.description;
-  trackLapPct.textContent = '0%';
-  trackProgressFill.style.width = '0%';
-}
-
 const pedals = new PedalController({
   clutchEl: document.getElementById('clutchPedal'),
   brakeEl: document.getElementById('brakePedal'),
@@ -309,9 +214,6 @@ const pedals = new PedalController({
       physics.stopDemoPull();
       demoPullBtn.classList.remove('active');
       demoPullBtn.textContent = 'Dyno Pull 1→4';
-    }
-    if (trackDriver.active) {
-      stopTrackDriverUI();
     }
   },
 });
@@ -355,7 +257,6 @@ function setListenerPosition(posId) {
   if (!LISTENER_POSITIONS[posId]) return;
   ensureAudioStarted();
   physics.config.listenerId = posId;
-  scene3d.setCameraPreset(posId);
   syncListenerUI();
   sound.applyConfig(physics);
   saveSettings();
@@ -375,7 +276,7 @@ function populateListenerButtons() {
 
 function syncListenerUI() {
   const pos = physics.listener;
-  listenerBadge.textContent = `${pos.num}. ${pos.name.toUpperCase()}`;
+  listenerBadge.textContent = pos.name.toUpperCase();
   listenerDesc.textContent = pos.description;
   for (const btn of listenerBtnRow.querySelectorAll('.listener-btn')) {
     btn.classList.toggle('active', btn.dataset.posId === pos.id);
@@ -453,14 +354,6 @@ function syncUIWithConfig() {
   finalDriveSelect.value = String(cfg.finalDrive);
   flywheelSelect.value = cfg.flywheelId;
 
-  aeroSelect.value = cfg.aeroId;
-  aeroDesc.textContent = physics.aero.description;
-  const effCd = (physics.aero.cd * (0.82 + 0.18 * cfg.wingTrim)).toFixed(2);
-  const effCl = (physics.aero.cl * cfg.wingTrim).toFixed(2);
-  aeroCdBadge.textContent = `Cd ${effCd} • Cl ${effCl}`;
-  wingTrimVal.textContent = `${Math.round(cfg.wingTrim * 100)}%`;
-
-  autoMatchBuildToggle.checked = cfg.autoMatchBuild;
   autoClutchToggle.checked = cfg.autoClutch;
   autoBlipToggle.checked = cfg.autoBlip;
 
@@ -480,7 +373,6 @@ function initControls() {
   populateSelect(midpipeSelect, EXHAUST_MIDPIPES);
   populateSelect(mufflerSelect, EXHAUST_MUFFLERS);
   populateSelect(transSelect, TRANSMISSIONS);
-  populateSelect(aeroSelect, AERO_SETUPS);
 
   finalDriveSelect.innerHTML = FINAL_DRIVES.map(
     (fd) => `<option value="${fd.value}">${fd.label}</option>`
@@ -536,21 +428,12 @@ function initControls() {
     physics.config.finalDrive = Number(finalDriveSelect.value);
     populateGearButtons();
     updateActiveGearUI();
+    sound.applyConfig(physics);
     saveSettings();
   });
   flywheelSelect.addEventListener('change', () => {
     physics.config.flywheelId = flywheelSelect.value;
-    saveSettings();
-  });
-
-  aeroSelect.addEventListener('change', () => {
-    physics.config.aeroId = aeroSelect.value;
-    syncUIWithConfig();
-    saveSettings();
-  });
-  wingTrimSlider.addEventListener('input', () => {
-    physics.config.wingTrim = Number(wingTrimSlider.value) / 100;
-    syncUIWithConfig();
+    sound.applyConfig(physics);
     saveSettings();
   });
 
@@ -585,11 +468,6 @@ function initControls() {
     saveSettings();
   });
 
-  autoMatchBuildToggle.addEventListener('change', () => {
-    physics.config.autoMatchBuild = autoMatchBuildToggle.checked;
-    saveSettings();
-  });
-
   autoClutchToggle.addEventListener('change', () => {
     physics.config.autoClutch = autoClutchToggle.checked;
     saveSettings();
@@ -599,25 +477,12 @@ function initControls() {
     saveSettings();
   });
 
-  // Mode tabs: Simple (S54 Focus) vs Advanced (Full Sim)
-  tabSimpleBtn.addEventListener('click', () => {
-    setUiMode('simple', { forceS54: true });
-    saveSettings();
-  });
-  tabAdvancedBtn.addEventListener('click', () => {
-    setUiMode('advanced');
-    saveSettings();
-  });
-
   // Top bar actions
   ignitionBtn.addEventListener('click', async () => {
     if (!audioStarted) {
       await ensureAudioStarted();
     } else {
       physics.running = !physics.running;
-      if (physics.running && physics.rpm < physics.engine.idleRpm) {
-        physics.rpm = physics.engine.idleRpm;
-      }
       updateIgnitionUI();
     }
   });
@@ -629,9 +494,6 @@ function initControls() {
 
   demoPullBtn.addEventListener('click', async () => {
     await ensureAudioStarted();
-    if (trackDriver.active) {
-      stopTrackDriverUI();
-    }
     if (physics.demoPullActive) {
       physics.stopDemoPull();
       demoPullBtn.classList.remove('active');
@@ -643,67 +505,13 @@ function initControls() {
     }
   });
 
-  // Populate & bind AI Race Track / City Auto-Drive
-  populateSelect(trackSelect, TRACKS);
-  trackSelect.value = trackDriver.trackId;
-  trackSectorLabel.textContent = trackDriver.track.description;
-
-  trackSelect.addEventListener('change', () => {
-    const newId = trackSelect.value;
-    if (TRACKS[newId]) {
-      trackDriver.trackId = newId;
-      if (trackDriver.active) {
-        trackDriver.start(newId, physics);
-      } else {
-        trackSectorLabel.textContent = trackDriver.track.description;
-      }
-      saveSettings();
-    }
-  });
-
-  trackDriveBtn.addEventListener('click', async () => {
-    await ensureAudioStarted();
-    if (trackDriver.active) {
-      stopTrackDriverUI();
-    } else {
-      if (physics.demoPullActive) {
-        physics.stopDemoPull();
-        demoPullBtn.classList.remove('active');
-        demoPullBtn.textContent = 'Dyno Pull 1→4';
-      }
-      trackDriver.start(trackSelect.value, physics);
-      physics.trackDriverActive = true;
-      trackDriveBtn.classList.add('active');
-      trackDriveBtn.textContent = '■ Stop Track';
-    }
-  });
-
   resetBtn.addEventListener('click', () => {
     blipTimer = 0;
-    stopTrackDriverUI();
     pedals.reset();
     physics.reset();
     demoPullBtn.classList.remove('active');
     demoPullBtn.textContent = 'Dyno Pull 1→4';
     updateActiveGearUI();
-  });
-
-  audioModeBtn.addEventListener('click', async () => {
-    await ensureAudioStarted();
-    const order = Object.keys(AUDIO_MODES);
-    sound.setAudioMode(order[(order.indexOf(sound.audioMode) + 1) % order.length]);
-    audioModeBtn.textContent = AUDIO_MODES[sound.audioMode];
-    saveSettings();
-  });
-
-  e2eCamBtn.addEventListener('click', () => {
-    scene3d.setCameraPreset('e2e_xray');
-  });
-
-  toggleBodyBtn.addEventListener('click', () => {
-    const visible = scene3d.toggleBodyShell();
-    toggleBodyBtn.textContent = visible ? 'Ghost Body: ON' : 'Ghost Body: OFF';
-    saveSettings();
   });
 
   volumeSlider.addEventListener('input', () => {
@@ -762,10 +570,10 @@ function initControls() {
     }
   });
 
-  setUiMode(uiMode, { forceS54: true });
   muteBtn.textContent = sound.muted ? '🔇' : '🔊';
   loadSettings();
   syncUIWithConfig();
+  sound.applyConfig(physics);
 }
 
 function updateShiftLights() {
@@ -790,14 +598,10 @@ function updateShiftLights() {
 // Main 60fps simulation & render loop
 let lastTime = performance.now();
 function frame(now) {
-  // The first frame's timestamp can be earlier than lastTime, and a negative step crashes the wave drawing
+  // The first frame's timestamp can be earlier than lastTime, and time must not run backwards
   const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
   lastTime = now;
 
-  physics.trackDriverActive = trackDriver.active;
-  if (trackDriver.active) {
-    trackDriver.step(dt, physics);
-  }
   pedals.step(dt, physics);
 
   // Quick throttle blip override
@@ -808,20 +612,6 @@ function frame(now) {
 
   physics.step(dt);
 
-  if (trackDriver.active) {
-    const hud = trackDriver.getHudSummary();
-    trackHudBadge.textContent = `LAP ${hud.lap} • ${hud.action}`;
-    trackHudBadge.className =
-      hud.action === 'BRAKING'
-        ? 'mono-pill track-braking'
-        : hud.action === 'FULL GAS'
-          ? 'mono-pill track-gas'
-          : 'mono-pill track-cruise';
-    trackSectorLabel.textContent = `${hud.segmentName}  →  ${hud.nextName} in ${hud.distM}m`;
-    trackLapPct.textContent = `${Math.round(hud.lapPct)}%`;
-    trackProgressFill.style.width = `${hud.lapPct.toFixed(1)}%`;
-  }
-
   if (!physics.demoPullActive && demoPullBtn.classList.contains('active')) {
     demoPullBtn.classList.remove('active');
     demoPullBtn.textContent = 'Dyno Pull 1→4';
@@ -829,21 +619,14 @@ function frame(now) {
 
   sound.update(physics);
   cluster.render(physics, sound.analyser);
-  trackMap.render(dt, trackDriver);
-  listenerMap.render(dt, physics);
-  scene3d.render(dt, physics);
   dynoGraph.render(physics);
   cutaway.render(dt, physics);
-  physics.events.length = 0; // the sound and the 3D flames have seen them
+  physics.events.length = 0; // the sound has seen them
   updateShiftLights();
   updateActiveGearUI();
 
   telemetryReadout.textContent =
     `${Math.round(physics.rpm)} RPM • THR ${Math.round(physics.throttle * 100)}% • GEAR ${physics.getGearLabel()}`;
-
-  aeroDragVal.textContent = `${Math.round(physics.aeroDragN)} N`;
-  aeroDownforceVal.textContent = `${Math.round(physics.downforceN / 9.81)} kg`;
-  aeroPowerVal.textContent = `${Math.round(physics.aeroPowerHp)} hp`;
 
   // Update Measured 0-60 / 0-100 / 1/4 Mile Performance Timer UI
   const perf = physics.perf;

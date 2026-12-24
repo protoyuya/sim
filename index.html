@@ -3,35 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DYNO — Modular Car Engine & Exhaust Simulator</title>
+  <title>DYNO — Car Engine & Sound Simulator</title>
   <link rel="stylesheet" href="./styles.css" />
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
-<body class="mode-simple">
+<body>
   <div class="app-shell">
     <!-- Top Control Bar -->
     <header class="top-bar">
       <div class="brand">
         <span class="brand-badge">DYNO</span>
         <div class="brand-text">
-          <h1>Engine &amp; Drivetrain Sound Simulator</h1>
+          <h1>Car Engine &amp; Sound Simulator</h1>
           <span id="activeBuildSummary" class="build-summary">BMW S54B32 • Carbon Plenum + ITBs • Unequal • Sport Cat • Titanium</span>
         </div>
       </div>
 
       <div class="top-actions">
-        <div class="mode-tabs" role="tablist" aria-label="Simulator Mode">
-          <button id="tabSimpleBtn" class="mode-tab active" role="tab" aria-selected="true" title="Clean S54-focused driving view">Simple (S54)</button>
-          <button id="tabAdvancedBtn" class="mode-tab" role="tab" aria-selected="false" title="Full 12-car Dyno, 3D X-Ray, Combustion, Aero &amp; Exhaust Builder">Advanced</button>
-        </div>
-
         <button id="ignitionBtn" class="btn btn-ignition" title="Start / Stop Engine Audio">
           <span class="led-dot"></span>
           <span id="ignitionLabel">START ENGINE</span>
@@ -40,7 +27,6 @@
         <button id="blipBtn" class="btn btn-secondary" title="Quick Throttle Blip">Blip</button>
         <button id="demoPullBtn" class="btn btn-accent" title="Automated 1st to 4th Gear Pull">Dyno Pull 1→4</button>
         <button id="resetBtn" class="btn btn-secondary" title="Reset speed to 0, Neutral gear, idle RPM">↺ Reset</button>
-        <button id="audioModeBtn" class="btn btn-secondary btn-sm" title="Switch between the Gas Simulation, Real Recorded .wav Hybrid, WASM 1D Gas-Dynamics, and Pure Synth">Audio: Gas Simulation</button>
 
         <div class="volume-group">
           <button id="muteBtn" class="btn btn-icon" title="Mute / Unmute">🔊</button>
@@ -99,37 +85,6 @@
             <span class="perf-label">RUN TIMER</span>
             <span id="perfElapsed" class="perf-val perf-status mono">READY</span>
           </div>
-        </div>
-
-        <!-- Autonomous AI Race Track & City Auto-Drive -->
-        <div class="panel track-panel">
-          <div class="panel-header">
-            <span>AI TRACK &amp; CITY AUTO-DRIVE</span>
-            <span id="trackHudBadge" class="mono-pill">STANDBY</span>
-          </div>
-          <div class="track-controls">
-            <select id="trackSelect" aria-label="Select Race Track or City Course"></select>
-            <button id="trackDriveBtn" class="btn btn-accent btn-sm" title="Let the AI driver run continuous laps with real braking, cornering &amp; rev-match downshifts">
-              ▶ Auto-Drive
-            </button>
-          </div>
-          <div class="track-hud-row">
-            <span id="trackSectorLabel" class="track-sector-label">Pick a track or city cruise to listen hands-free while swapping exhausts &amp; listening spots.</span>
-            <span id="trackLapPct" class="mono track-pct">0%</span>
-          </div>
-          <canvas id="trackMapCanvas" class="track-map-canvas" aria-label="Live Track Mini-Map"></canvas>
-          <div class="track-progress-bar">
-            <div id="trackProgressFill" class="track-progress-fill"></div>
-          </div>
-        </div>
-
-        <!-- Live Audio Waveform & FFT Visualizer -->
-        <div class="panel scope-panel">
-          <div class="panel-header">
-            <span>EXHAUST ACOUSTIC SPECTRUM &amp; WAVEFORM</span>
-            <span id="telemetryReadout" class="mono-pill">850 RPM • LOAD 10% • N</span>
-          </div>
-          <canvas id="scopeCanvas"></canvas>
         </div>
 
         <!-- Bottom Controls: Gearbox + Tactile Analog Pedals -->
@@ -238,31 +193,25 @@
           </div>
         </div>
 
-        <!-- 2D Acoustic Listening Position View -->
+        <!-- Listening Position -->
         <div class="panel listener-panel">
           <div class="panel-header">
-            <span>LISTENING POSITION (2D ACOUSTIC VIEW — CLICK SPOT ON CAR)</span>
-            <span id="listenerBadge" class="mono-pill">3. RIGHT BEHIND EXHAUST</span>
+            <span>LISTENING POSITION</span>
+            <span id="listenerBadge" class="mono-pill">RIGHT BEHIND EXHAUST</span>
           </div>
-
-          <canvas id="listenerCanvas"></canvas>
-
           <div id="listenerBtnRow" class="listener-btn-row">
             <!-- Populated dynamically from LISTENER_POSITIONS -->
           </div>
           <p id="listenerDesc" class="component-desc"></p>
         </div>
 
-        <!-- Interactive Three.js Semi-Translucent E2E Powertrain & Exhaust View -->
-        <div class="panel scene3d-panel">
+        <!-- Live Audio Waveform & FFT Visualizer -->
+        <div class="panel scope-panel">
           <div class="panel-header">
-            <span>3D E2E POWERTRAIN &amp; EXHAUST X-RAY (DRAG ORBIT • SCROLL ZOOM)</span>
-            <div class="comb-header-right">
-              <button id="e2eCamBtn" class="btn btn-secondary btn-sm">E2E Side View</button>
-              <button id="toggleBodyBtn" class="btn btn-secondary btn-sm">Ghost Body: ON</button>
-            </div>
+            <span>EXHAUST ACOUSTIC SPECTRUM &amp; WAVEFORM</span>
+            <span id="telemetryReadout" class="mono-pill">850 RPM • LOAD 10% • N</span>
           </div>
-          <div id="scene3dContainer" class="scene3d-container"></div>
+          <canvas id="scopeCanvas"></canvas>
         </div>
 
         <!-- 4-Stroke Combustion Chamber & ECU Simulation -->
@@ -335,13 +284,7 @@
         <div class="panel builder-card">
           <div class="panel-header">
             <span>1. ENGINE BLOCK</span>
-            <div class="comb-header-right">
-              <label class="toggle-chip toggle-inline" title="Automatically match intake, exhaust, transmission, flywheel, and aero when switching cars">
-                <input type="checkbox" id="autoMatchBuildToggle" checked />
-                <span>Match Car Parts</span>
-              </label>
-              <span id="engineRedlineBadge" class="mono-pill">REDLINE 8,000 RPM</span>
-            </div>
+            <span id="engineRedlineBadge" class="mono-pill">REDLINE 8,000 RPM</span>
           </div>
           <div id="enginePresetGrid" class="engine-grid">
             <!-- Populated by JS -->
@@ -418,44 +361,10 @@
           </div>
         </div>
 
-        <!-- Aerodynamics Setup & Live Telemetry -->
-        <div class="panel builder-card">
-          <div class="panel-header">
-            <span>5. AERODYNAMICS</span>
-            <span id="aeroCdBadge" class="mono-pill">Cd 0.32 • Cl 0.08</span>
-          </div>
-
-          <div class="field-group">
-            <label for="aeroSelect">Aero Package</label>
-            <select id="aeroSelect" class="styled-select"></select>
-            <p id="aeroDesc" class="component-desc"></p>
-          </div>
-
-          <div class="field-group">
-            <label for="wingTrimSlider">Wing / Aero Trim: <span id="wingTrimVal" class="mono">100%</span></label>
-            <input id="wingTrimSlider" class="range-full" type="range" min="50" max="150" value="100" />
-          </div>
-
-          <div class="aero-metrics">
-            <div class="metric-box">
-              <span class="metric-label">DRAG FORCE</span>
-              <span id="aeroDragVal" class="metric-value mono">0 N</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">DOWNFORCE</span>
-              <span id="aeroDownforceVal" class="metric-value mono">0 kg</span>
-            </div>
-            <div class="metric-box">
-              <span class="metric-label">AERO LOSS</span>
-              <span id="aeroPowerVal" class="metric-value mono">0 hp</span>
-            </div>
-          </div>
-        </div>
-
         <!-- Live Dyno Torque & Horsepower Graph -->
         <div class="panel builder-card dyno-panel">
           <div class="panel-header">
-            <span>6. LIVE DYNO CHART (HP &amp; TORQUE)</span>
+            <span>5. LIVE DYNO CHART (HP &amp; TORQUE)</span>
             <span class="mono-pill">WOT CURVE</span>
           </div>
           <canvas id="dynoCanvas"></canvas>

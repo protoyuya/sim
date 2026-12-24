@@ -117,8 +117,8 @@ export class PedalController {
   }
 
   step(dt, physics) {
-    // Skip overriding pedals during automated dyno pull or AI track driving
-    if (physics.demoPullActive || physics.trackDriverActive) {
+    // Skip overriding pedals during an automated dyno pull
+    if (physics.demoPullActive) {
       this._renderPedalUI('clutch', physics.clutch);
       this._renderPedalUI('brake', physics.brake);
       this._renderPedalUI('throttle', physics.throttle);
