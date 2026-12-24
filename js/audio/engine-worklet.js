@@ -304,6 +304,7 @@ class EngineSynthProcessor extends AudioWorkletProcessor {
     if (!output || !output[0]) return true;
     const outL = output[0];
     const outR = output[1] || outL;
+    if (this.target.masterGain === 0 && this.cur.masterGain < 1e-5) return true; // silent: save the CPU
     const frames = outL.length;
     const sr = sampleRate;
     const dt = 1 / sr;
