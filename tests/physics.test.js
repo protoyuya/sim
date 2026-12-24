@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CarRig } from '../tools/car-rig.mjs';
-import { LISTENER_POSITIONS } from '../js/presets.js';
+import { ENGINES, LISTENER_POSITIONS } from '../js/presets.js';
 import { SPEC_FIELDS } from '../js/audio/sim-spec.js';
 
 const off = (value, target) => Math.abs(value / target - 1);
@@ -180,6 +180,15 @@ test('both S54 factory exhausts run, and make close to the real power', () => {
     const rig = new CarRig('s54', { headersId, midpipeId: 'stock_cat', mufflerId: 'stock' });
     const hp = (rig.torqueAt(7900) * 7900) / 7127;
     assert.ok(off(hp, 333) < 0.08, `${headersId}: ${hp.toFixed(0)} hp`);
+  }
+});
+
+test('every car starts with its factory parts', () => {
+  for (const id of Object.keys(ENGINES)) {
+    const { config } = new CarRig(id).physics;
+    const race = id.startsWith('f1_');
+    assert.equal(config.midpipeId, race ? 'catless' : 'stock_cat', id);
+    assert.equal(config.mufflerId, race ? 'straight' : 'stock', id);
   }
 });
 

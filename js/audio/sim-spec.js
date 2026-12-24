@@ -159,6 +159,19 @@ function buildExhaust(physics, tune, turbo) {
   return { pipes, crossAfter };
 }
 
+// Length and inside diameter of one header pipe in metres, before the sliders.
+export function headerSize({ engine, headers }) {
+  if (headers.id === 's54_us' || headers.id === 's54_euro') {
+    return { lengthM: S54_FACTORY.primaryM, diameterM: S54_FACTORY.primaryMm / 1000 };
+  }
+  const tune = TUNING[engine.id];
+  const cast = headers.id === 'cast';
+  return {
+    lengthM: (tune.headerLen || engine.sound.runnerLenM[0]) * (cast ? 0.5 : 1),
+    diameterM: ((tune.headerMm || engine.sound.primaryDiaMm || 45) / 1000) * (cast ? 0.92 : 1),
+  };
+}
+
 export function buildSimSpec(physics) {
   const eng = physics.engine;
   const { intake, headers, midpipe, muffler, transmission, config } = physics;
@@ -168,9 +181,9 @@ export function buildSimSpec(physics) {
   const cast = headers.id === 'cast';
 
   const factory = headers.id === 's54_us' || headers.id === 's54_euro';
-  const headerLen = factory ? S54_FACTORY.primaryM * config.runnerLenScale :
-    (tune.headerLen || eng.sound.runnerLenM[0]) * config.runnerLenScale * (cast ? 0.5 : 1);
-  const headerDia = factory ? (S54_FACTORY.primaryMm / 1000) * config.pipeDiaScale : ((tune.headerMm || eng.sound.primaryDiaMm || 45) / 1000) * config.pipeDiaScale * (cast ? 0.92 : 1);
+  const size = headerSize(physics);
+  const headerLen = size.lengthM * config.runnerLenScale;
+  const headerDia = size.diameterM * config.pipeDiaScale;
   const { pipes, crossAfter } = factory
     ? buildFactoryExhaust(physics, headers.id === 's54_euro')
     : buildExhaust(physics, tune, turbo);
