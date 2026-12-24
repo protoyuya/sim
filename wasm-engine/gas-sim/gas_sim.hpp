@@ -762,7 +762,22 @@ private:
 //  Microphones, space and mastering
 // =============================================================================
 
-enum Mic { Behind = 0, EngineBay = 1, Cabin = 2, Trackside = 3 };
+enum Mic { Behind = 0, EngineBay = 1, Cabin = 2, Trackside = 3, Standing = 4 };   // 4 and up: a place in SPOTS
+
+// Where someone stands around the car. Lengths in metres, frequencies in Hz.
+// A tailpipe sends its highs straight back, so they fade towards the side, and the body hides either the
+// engine or the tailpipe. The distances are real; how much is lost at each angle is an estimate.
+struct Spot {
+    double exhaustDist, exhaustHz;        // to the tailpipe, and how bright it still is from that angle
+    double engineDist, engineHz;          // to the engine bay
+    double ground;                        // extra way of the sound that bounces off the ground
+    double wet;
+};
+constexpr Spot SPOTS[] = {
+    {3.0, 9000, 7.0, 1100, 0.27, 0.16},   // 3 m straight behind
+    {2.6, 2400, 3.2, 5000, 0.30, 0.14},   // 2 m beside the rear wheel
+    {6.3,  900, 2.4, 6000, 0.24, 0.14},   // 2 m in front
+};
 
 class Studio {
 public:
@@ -777,6 +792,7 @@ public:
             dcOut[c].set(30, RATE); ears[c].set(180, RATE); boom[c].bandpass(95, 0.9, RATE); wall[c].lowpass(620, 0.6, RATE);
             exLp[c].lowpass(1500, 0.6, RATE); farLp[c].set(4200, RATE);
         }
+        for (auto& w : way) w.init(1300);
         inLp.lowpass(1500, 0.6, RATE); meLp.lowpass(1400, 0.6, RATE);
         // half-band low-pass that takes the 96 kHz simulation down to 48 kHz
         double sum = 0;
@@ -818,10 +834,11 @@ public:
                     const double m = 0.5 * (s[0] + s[1]), x = 0.25 * s[2] + 0.25 * s[3] + 0.35 * s[4];
                     L = farLp[0].lp(m + 0.5 * (s[0] - m) + x); R = farLp[1].lp(m + 0.5 * (s[1] - m) + x); wet = 0.42; break;
                 }
-                default: {
+                case Behind: {
                     const double x = 0.55 * s[2] + 0.8 * s[3] + 0.6 * s[4];
-                    L = s[0] + x; R = s[1] + x; wet = 0.16;
+                    L = s[0] + x; R = s[1] + x; wet = 0.16; break;
                 }
+                default: standing(SPOTS[std::min(mic - Standing, 2)], s, L, R, wet);
             }
             // reflection off the ground, then a small diffuse space
             ground[0].write(L); ground[1].write(R);
@@ -847,10 +864,26 @@ public:
     }
 
 private:
+    // Sound gets weaker with distance and takes time: 343 m in a second.
+    void standing(const Spot& p, const double* s, double& L, double& R, double& wet) {
+        if (mic != spotSet) {
+            for (auto& f : spotEx) f.set(p.exhaustHz, RATE);
+            spotEng.set(p.engineHz, RATE); spotSet = mic;
+        }
+        way[0].write(spotEx[0].lp(s[0]) / p.exhaustDist);
+        way[1].write(spotEx[1].lp(s[1]) / p.exhaustDist);
+        way[2].write((spotEng.lp(0.9 * s[2] + 1.3 * s[3]) + 0.3 * s[4]) / p.engineDist);
+        const double m = RATE / 343.0, e = way[2].read(1 + p.engineDist * m), dx = 1 + p.exhaustDist * m, bounce = p.ground * m;
+        const auto side = [&](int c) { return way[c].read(dx) + 0.45 * way[c].read(dx + bounce) + 0.25 * way[1 - c].read(dx + 24); };
+        L = 2.5 * (side(0) + e); R = 2.5 * (side(1) + e); wet = p.wet;
+    }
+
     static constexpr int TAPS = 47;
     double fir[TAPS]{}, hist[5][TAPS]{};
     int pos = 0;
-    Delay fdn[4], ground[2];
+    Delay fdn[4], ground[2], way[3];
+    OnePole spotEx[2], spotEng;
+    int spotSet = -1;
     double fl[4]{};
     OnePole fdLp[4], dcOut[2], farLp[2], ears[2];
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;

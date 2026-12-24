@@ -68,6 +68,27 @@ const HEADER_SPREAD = {
   cast: [0.92, 1.06, 1.0, 1.1, 0.96, 1.04, 0.9, 1.08, 0.98, 1.02, 0.94, 1.0],
 };
 
+// A six breathes through two groups of three, which fire in turn. Pipes that differ between the groups but not
+// within them add the rasp of a six (orders 1.5, 4.5, 7.5). Any other pattern adds the orders of a V8 (1, 2, 4).
+const SIX_UNEQUAL = [0.95, 1.12];
+
+// The factory exhausts of the S54, per bank. Sources:
+//   US primaries 246 mm long, 37 mm inside, plus about 70 mm of port: an owner's 3D scan (nam3forum.com, "S54
+//   Header Design talk"). US converters in the headers, two channels up to one 40 litre muffler with four outlets:
+//   BMW's S54 training module. Twin 60 mm centre pipes: motoiq.com. European converters under the front seats:
+//   nam3forum.com. The pipe lengths, the converter sizes and the European primaries (set equal to the US ones)
+//   are estimates; the lengths add up to the way from the engine to the tail of the car.
+const S54_FACTORY = {
+  primaryM: 0.316,
+  primaryMm: 37,
+  // [length m, diameter m, loss Hz, gain]
+  us: [[0.13, 0.1, 3000, 0.84], [1.35, 0.06, 9000, 0.98]],
+  euro: [[0.85, 0.06, 9000, 0.98], [0.13, 0.1, 3000, 0.84], [0.45, 0.06, 9000, 0.98]],
+  back: [[0.35, 0.085, 5000, 0.96], [0.95, 0.06, 9000, 0.98]], // resonator and centre pipe
+  muffler: [0.45, 0.237, 2400, 0.92], // half of the 40 litres
+  tail: [0.3, 0.07, 9000, 0.98], // two outlets
+};
+
 // [length m, diameter mm, loss Hz, gain]
 const CATS = { stock_cat: [0.14, 1.0, 3200, 0.84], sport_cat: [0.1, 1.0, 6500, 0.94], catless: null };
 const MUFFLERS = {
@@ -81,7 +102,8 @@ const RASP = { stock: 0.85, sport: 1.0, titanium: 1.12, straight: 1.5 };
 const WALL_HZ = { stock: 8000, sport: 10000, titanium: 13000, straight: 18000 };
 
 function buildCylinders(eng, tune, headersId, baseLen) {
-  const spread = HEADER_SPREAD[headersId] || HEADER_SPREAD.equal;
+  const six = eng.cylinders === 6 && !tune.rotary && headersId !== 'equal' && headersId !== 'cast';
+  const spread = six ? SIX_UNEQUAL : HEADER_SPREAD[headersId] || HEADER_SPREAD.equal;
   if (tune.rotary) {
     // Two rotors with three faces each; all faces of a rotor share one exhaust port.
     const cylinders = [];
@@ -98,6 +120,19 @@ function buildCylinders(eng, tune, headersId, baseLen) {
     baseLen * spread[i % spread.length],
     -1, // a header of its own
   ]);
+}
+
+// The chosen midpipe and muffler replace the factory parts behind the header.
+function buildFactoryExhaust(physics, isEuro) {
+  const front = isEuro ? S54_FACTORY.euro : S54_FACTORY.us;
+  const back = physics.config.midpipeId === 'stock_cat' ? S54_FACTORY.back : [[1.3, 0.06, 13000, 0.98]];
+  const muffler = MUFFLERS[physics.config.mufflerId];
+  const pipes = [...front, ...back];
+  const crossAfter = pipes.length - 1;
+  if (physics.config.mufflerId === 'stock') pipes.push(S54_FACTORY.muffler);
+  else if (muffler) pipes.push([muffler.len, 0.06 * muffler.wide, muffler.lossHz, muffler.gain]);
+  pipes.push(S54_FACTORY.tail);
+  return { pipes, crossAfter };
 }
 
 function buildExhaust(physics, tune, turbo) {
@@ -132,10 +167,13 @@ export function buildSimSpec(physics) {
   const turbo = intake.forcedInduction === 'turbo';
   const cast = headers.id === 'cast';
 
-  const headerLen =
+  const factory = headers.id === 's54_us' || headers.id === 's54_euro';
+  const headerLen = factory ? S54_FACTORY.primaryM * config.runnerLenScale :
     (tune.headerLen || eng.sound.runnerLenM[0]) * config.runnerLenScale * (cast ? 0.5 : 1);
-  const headerDia = ((tune.headerMm || eng.sound.primaryDiaMm || 45) / 1000) * config.pipeDiaScale * (cast ? 0.92 : 1);
-  const { pipes, crossAfter } = buildExhaust(physics, tune, turbo);
+  const headerDia = factory ? (S54_FACTORY.primaryMm / 1000) * config.pipeDiaScale : ((tune.headerMm || eng.sound.primaryDiaMm || 45) / 1000) * config.pipeDiaScale * (cast ? 0.92 : 1);
+  const { pipes, crossAfter } = factory
+    ? buildFactoryExhaust(physics, headers.id === 's54_euro')
+    : buildExhaust(physics, tune, turbo);
   const itb = intake.id === 'itb';
   const aero = AERO_SETUPS[eng.sound.defaultAero];
   const block = tune.block || [850, 1900, 3600];
