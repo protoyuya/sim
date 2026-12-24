@@ -125,7 +125,6 @@ export const ENGINES = {
     curbWeightKg: 1555,
     tireGrip: 0.96,
     factoryBoostPsi: 11.5,
-    turboFlutter: true, // Iconic Supra big-single compressor surge flutter!
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     idleRpm: 750,
@@ -146,7 +145,7 @@ export const ENGINES = {
       defaultAero: 'low_drag',
     },
     description:
-      'Legendary iron-block 3.0L inline-six with silky-smooth harmonics, heavy turbo spool, and signature blow-off flutter on lift.',
+      'Legendary iron-block 3.0L inline-six with silky-smooth harmonics, and two turbos that work one after the other.',
   },
 
   coyote_v8: {
@@ -197,7 +196,6 @@ export const ENGINES = {
     curbWeightKg: 1275,
     tireGrip: 0.96,
     factoryBoostPsi: 10,
-    turboFlutter: false,
     strokeCycle: 1080, // three shaft turns for all six faces, so two firings per turn
     firingAngles: [0, 180, 360, 540, 720, 900],
     idleRpm: 1100,
@@ -400,7 +398,6 @@ export const ENGINES = {
     compressionRatio: 11.5,
     curbWeightKg: 798,
     tireGrip: 2.25,
-    turboFlutter: false,
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     idleRpm: 3400,
@@ -452,7 +449,7 @@ export const INTAKES = {
   turbo: {
     id: 'turbo',
     name: 'Twin-Scroll Turbo + BOV',
-    description: 'Audible compressor spool whine (125k RPM shaft), wastegate control, turbine exhaust damping, and BOV flutter.',
+    description: 'Audible compressor spool whine (125k RPM shaft), wastegate control, turbine exhaust damping, and a blow-off valve.',
     intakeGain: 0.42,
     forcedInduction: 'turbo',
     maxBoostPsi: 8, // for engines that left the factory without a turbo

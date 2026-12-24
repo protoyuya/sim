@@ -191,6 +191,26 @@ test('a stronger muffler makes the exhaust quieter', () => {
   assert.ok(stock < sport && sport < titanium && titanium < straight);
 });
 
+test('a turbo takes time to build boost, and lets it out when you lift off', () => {
+  const rig = new CarRig('jz2_gte');
+  rig.run(3);
+  for (const gear of [1, 2, 3, 4]) {
+    rig.physics.requestShift(gear);
+    rig.run(0.6, () => { rig.physics.throttle = 0.25; });
+  }
+  rig.run(4, () => { rig.physics.throttle = 0.08; });
+  const slow = rig.physics.turboRpm;
+  rig.run(0.2, () => { rig.physics.throttle = 1; });
+  assert.ok(rig.physics.boostPsi < 6, `${rig.physics.boostPsi} psi at once`);
+  rig.run(3, () => { rig.physics.throttle = 1; });
+  const fast = rig.physics.turboRpm;
+  assert.ok(rig.physics.boostPsi > 10, `${rig.physics.boostPsi} psi in the end`);
+  assert.ok(fast > 2 * slow);
+  rig.run(0.4, () => { rig.physics.throttle = 0; });
+  assert.ok(rig.physics.boostPsi < 0);
+  assert.ok(rig.physics.turboRpm > 0.7 * fast, 'the wheel keeps spinning for a while');
+});
+
 test('louder parts are heard as louder, and full throttle is much louder than idle', () => {
   const loudness = (parts, throttle) => {
     const rig = new CarRig('s54', parts);
