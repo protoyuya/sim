@@ -14,6 +14,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - **Dyno Torque & HP Chart**, measured from the simulation for every build.
 - **One simulation for the power and the sound**:
   - Each cylinder has a volume, pressure, temperature and gas mass, simulated 96,000 times a second in WebAssembly. Pressure waves run through the headers, X-pipe, cat, muffler and tailpipe and reflect at every joint, and what leaves the tailpipe is the sound.
+  - Converters are bricks of narrow channels that resist the flow. Mufflers are either chambers that turn the gas around or a perforated tube packed with fibres, depending on the car, and some open a flap at high revs.
   - The same gas pressure pushes the pistons. That torque turns the crank, and goes through the clutch and gearbox to the tyres, so starting, idling, blips, the rev limiter, gear changes and wheelspin are heard because they happen.
   - Every part, slider and ECU setting changes the simulation, and so both the sound and the measured power curve. Power and torque of the standard cars are within 8% of the figures quoted for the real ones.
   - A recorded echo of a real exhaust system (from engine-sim) is mixed in.

@@ -7,9 +7,9 @@
 
 namespace {
 
-constexpr int MAX_CYL = 16, MAX_PIPES = 8, BLOCK = 128;
-constexpr int SCALARS = 62;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
-constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * 4;
+constexpr int MAX_CYL = 16, MAX_PIPES = 12, PIPE_FIELDS = 8, BLOCK = 128;
+constexpr int SCALARS = 63;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
+constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * PIPE_FIELDS;
 constexpr int FADE = static_cast<int>(gas::SR * 0.06);
 
 double specBuf[SPEC_SIZE];                        // scalars, cylinder count, cylinders, pipe count, pipes
@@ -35,7 +35,7 @@ Spec readSpec() {
                       &s.breath, &s.evo, &s.evc, &s.ivo, &s.ivc, &s.camPhase, &s.friction, &s.heat, &s.fuelCooling, &s.burnVar, &s.burnDur, &s.headerDia})
         *f = *p++;
     s.crossAfter = static_cast<int>(*p++);
-    for (double* f : {&s.crossMix, &s.steep, &s.exNoise, &s.airHz, &s.runnerLen, &s.plenum, &s.ductLen}) *f = *p++;
+    for (double* f : {&s.valveRpm, &s.crossMix, &s.steep, &s.exNoise, &s.airHz, &s.runnerLen, &s.plenum, &s.ductLen}) *f = *p++;
     s.blown = static_cast<gas::Blown>(static_cast<int>(*p++));
     s.flutter = *p++ > 0.5;
     s.electric = *p++ > 0.5;
@@ -52,7 +52,8 @@ Spec readSpec() {
         s.cyl.push_back({p[0], static_cast<int>(p[1]), p[2], static_cast<int>(p[3])});
     p = specBuf + SCALARS + 1 + MAX_CYL * 4;
     const int pipes = std::min(MAX_PIPES, static_cast<int>(*p++));
-    for (int i = 0; i < pipes; ++i, p += 4) s.exhaust.push_back({p[0], p[1], p[2], p[3]});
+    for (int i = 0; i < pipes; ++i, p += PIPE_FIELDS)
+        s.exhaust.push_back({p[0], p[1], p[2], p[3], static_cast<gas::Section>(static_cast<int>(p[4])), p[5], p[6], p[7]});
     return spec;
 }
 

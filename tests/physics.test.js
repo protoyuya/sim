@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CarRig } from '../tools/car-rig.mjs';
 import { ENGINES, LISTENER_POSITIONS } from '../js/presets.js';
-import { SPEC_FIELDS } from '../js/audio/sim-spec.js';
+import { SPEC_FIELDS, buildSimSpec } from '../js/audio/sim-spec.js';
 
 const off = (value, target) => Math.abs(value / target - 1);
 const range = (values) => [Math.min(...values), Math.max(...values)];
@@ -181,6 +181,14 @@ test('both S54 factory exhausts run, and make close to the real power', () => {
     const hp = (rig.torqueAt(7900) * 7900) / 7127;
     assert.ok(off(hp, 333) < 0.08, `${headersId}: ${hp.toFixed(0)} hp`);
   }
+});
+
+test('a stronger muffler makes the exhaust quieter', () => {
+  const [stock, sport, titanium, straight] = ['stock', 'sport', 'titanium', 'straight'].map((mufflerId) => {
+    const rig = new CarRig('s54', { mufflerId });
+    return 1 / rig.core.dyno(buildSimSpec(rig.physics), 7500, 0.3).levels[0];
+  });
+  assert.ok(stock < sport && sport < titanium && titanium < straight);
 });
 
 test('every car starts with its factory parts', () => {
