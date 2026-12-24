@@ -11,7 +11,10 @@ An interactive, zero-dependency browser-based car engine, exhaust, transmission,
   - 3-stage **Exhaust System** (Headers, Midpipe/Cat/X-Pipe, Muffler/Titanium/Straight Pipe) + live **Primary Runner Length (mm)** & **Primary ID (mm)** geometry sliders.
   - Exact factory **Transmissions & Gear Ratios** (Getrag 420G, Porsche 7-Speed PDK, Getrag V160, Ford MT-82-D4, Mazda 5MT, Ferrari 7-Speed DCT, Lexus Aisin 6-Speed ASG, F1 7/8-Speed Seamless, 5-Speed Straight-Cut Dog-Box), Final Drive, and Flywheel Weight.
   - **Aerodynamics** (Cd, Cl, live Drag Force, Downforce, Aero HP Loss) + **Live Dyno Torque & HP Chart**.
-- **Hybrid Real-Sample + Pure Physics Audio Engine**:
+- **Gas Simulation Audio Engine** (default):
+  - Each cylinder has a volume, pressure, temperature and gas mass, simulated 96,000 times a second in WebAssembly. Pressure waves run through the headers, X-pipe, cat, muffler and tailpipe and reflect at every joint, and what leaves the tailpipe is the sound.
+  - Firing order, bank layout, header length and diameter, cat, muffler, intake and boost all change the sound because they change the simulation.
+- **Older audio modes** (audio button in the top bar):
   - Toggle live between **Real Samples (Hybrid)** (6-band CC0 `.wav` loops with On-Throttle/Coast crossfade + custom `.wav` drop-in loader) and **Pure Physics Synth** (custom `AudioWorkletProcessor` with multi-runner waveguide exhaust, asymmetric blowdown impulses, turbo shaft spool/flutter, straight-cut gear whine, and overrun pops).
   - **2D Top-Down Acoustic Listening Position View** (1. Engine Bay, 2. Driver's Seat, 3. Right Behind Exhaust, 4. Far Behind Trackside).
 - **Live 4-Stroke Combustion & 3D E2E X-Ray View**:
@@ -27,6 +30,14 @@ https://protoyuya.github.io/sim/
   ```bash
   python3 tools/analyze_engine.py --dir assets/audio --out assets/audio/spectral_profiles.json
   ```
+- **Gas simulation** (`wasm-engine/gas-sim/`):
+  - `gas_sim.hpp` is the model, adapted from [Firing Order](https://github.com/Meenic/firing-order). `js/audio/gas-sim-spec.js` turns a car and its parts into the model's numbers, so tune the sound there.
+  - Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
+- **Render the sound to a file** without a browser (Node 22 or later):
+  ```bash
+  node tools/render_audio.mjs --engine s54 --out s54.wav
+  node tools/render_audio.mjs --engine coyote_v8 --rpm 4000 --throttle 1 --listener driver_seat
+  ```
 - **Rust / WebAssembly 1D FDTD Gas-Dynamics Exhaust Solver** (`wasm-engine/`):
   - Source in `wasm-engine/src/lib.rs`, compiled binary in `wasm-engine/pkg/gas_dynamics.wasm` (rebuilt via `python3 wasm-engine/build_wasm.py` or `wasm-pack build`).
   - Select **`Audio: WASM 1D Gas`** in the top bar to run the 32-cell 1D acoustic wave-equation solver directly inside the Web Audio `AudioWorklet`.
@@ -38,6 +49,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 
 ## Open-Source Asset Credits & Licenses
+- `wasm-engine/gas-sim/gas_sim.hpp`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
 - `assets/audio/loop_0..5.wav`: Racing car engine loops by `domasx2` (OpenGameArt.org, **CC0 1.0 Public Domain**).
 - `assets/audio/sr_engine0/1/3/7.wav`: Engine audio loops from [Stunt Rally](https://github.com/stuntrally/stuntrally) (**GPLv3**).
 - `assets/models/ferrari.glb`: 3D sports car model from [Three.js Examples](https://github.com/mrdoob/three.js) (**MIT License**).

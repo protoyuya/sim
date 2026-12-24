@@ -1,5 +1,13 @@
-// Web Audio API Controller for Hybrid Real-Sample Resynthesizer + Organic Physics AudioWorklet + IR ConvolverNode
+// Web Audio API Controller for the gas simulation (default), the hybrid .wav resynthesizer and the older synths
 import { SampleEngine } from './sample-engine.js';
+import { buildGasSimSpec, buildGasSimDrive, toGasSimEvent } from './gas-sim-spec.js';
+
+export const AUDIO_MODES = {
+  gas: 'Audio: Gas Simulation',
+  hybrid: 'Audio: Real Samples',
+  wasm: 'Audio: WASM 1D Gas',
+  synth: 'Audio: Pure Synth',
+};
 
 export class SoundEngine {
   constructor() {
@@ -15,7 +23,12 @@ export class SoundEngine {
     this._initPromise = null;
     this.muted = true;
     this.masterGain = 0.75;
-    this.audioMode = 'wasm'; // 'hybrid' (Real .wav) | 'wasm' (1D FDTD Gas-Dynamics WASM) | 'synth' (Pure JS Synth)
+    this.audioMode = 'gas'; // a key of AUDIO_MODES
+    this.gasNode = null; // plays the gas simulation; the worklet above plays the older modes
+    this.gasWorker = null; // measures the loudness of each new engine
+    this.gasReady = false; // an engine is loaded and sounding
+    this.gasBusy = false;
+    this.gasNextSpec = null;
     this.wasmReady = false;
     this.pendingConfig = null;
     this.irCache = new Map();
@@ -47,7 +60,7 @@ export class SoundEngine {
       throw new Error('Web Audio API is not supported in this browser.');
     }
 
-    this.ctx = new AudioCtx({ latencyHint: 'interactive' });
+    this.ctx = new AudioCtx({ latencyHint: 'interactive', sampleRate: 48000 }); // the gas simulation runs at 48 kHz
     await this.ctx.audioWorklet.addModule('./js/audio/engine-worklet.js');
 
     this.worklet = new AudioWorkletNode(this.ctx, 'engine-synth-processor', {
@@ -89,6 +102,8 @@ export class SoundEngine {
       }
     });
 
+    await this._initGasSim();
+
     // Fetch & compile the 1D FDTD Gas-Dynamics WebAssembly module and pass it into the AudioWorklet thread
     this._loadWasmEngine();
 
@@ -98,6 +113,12 @@ export class SoundEngine {
     this.wetGain.connect(this.compressor);
     this.compressor.connect(this.analyser);
     this.analyser.connect(this.ctx.destination);
+
+    // The car stops moving in a hidden tab, so do not leave one note droning.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.ctx.suspend();
+      else this.ctx.resume();
+    });
 
     this.initialized = true;
     if (this.pendingConfig) {
@@ -215,12 +236,52 @@ export class SoundEngine {
     }
   }
 
-  setAudioMode(mode) {
-    if (mode === 'wasm' || mode === 'synth' || mode === 'hybrid') {
-      this.audioMode = mode;
-    } else {
-      this.audioMode = 'hybrid';
+  // If this fails, the older synth keeps playing.
+  async _initGasSim() {
+    try {
+      const [resp] = await Promise.all([
+        fetch('./wasm-engine/pkg/gas_sim.wasm'),
+        this.ctx.audioWorklet.addModule('./js/audio/gas-sim-worklet.js'),
+      ]);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const module = await WebAssembly.compile(await resp.arrayBuffer());
+
+      this.gasNode = new AudioWorkletNode(this.ctx, 'gas-sim-processor', {
+        numberOfInputs: 0,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+      });
+      this.gasNode.port.postMessage({ type: 'module', module });
+      this.gasNode.connect(this.dryGain); // it has its own room and microphones, so it skips the convolver
+
+      this.gasWorker = new Worker('./js/audio/gas-sim-calibrator.js');
+      this.gasWorker.postMessage({ module });
+      this.gasWorker.onmessage = ({ data }) => {
+        this.gasBusy = false;
+        if (this.gasNextSpec) {
+          this._measureGasSpec(this.gasNextSpec); // the sliders have moved on
+          return;
+        }
+        this.gasNode.port.postMessage({ type: 'engine', spec: data.spec, levels: data.levels });
+        this.gasReady = true;
+      };
+    } catch (err) {
+      console.warn('Gas simulation failed to load:', err);
     }
+  }
+
+  _measureGasSpec(spec) {
+    if (this.gasBusy) {
+      this.gasNextSpec = spec;
+      return;
+    }
+    this.gasNextSpec = null;
+    this.gasBusy = true;
+    this.gasWorker.postMessage({ spec });
+  }
+
+  setAudioMode(mode) {
+    this.audioMode = mode in AUDIO_MODES ? mode : 'gas';
     if (this.sampleEngine) {
       this.sampleEngine.enabled = this.audioMode === 'hybrid';
     }
@@ -322,10 +383,14 @@ export class SoundEngine {
     if (this.sampleEngine) {
       this.sampleEngine.applyConfig(physics);
     }
+    if (this.gasWorker) {
+      this._measureGasSpec(buildGasSimSpec(physics));
+    }
   }
 
   update(physics) {
     if (!this.worklet) return;
+    const useGas = this.audioMode === 'gas' && this.gasReady;
     const useSamples = this.audioMode === 'hybrid' && this.sampleEngine && this.sampleEngine.loaded;
     const useWasm = this.audioMode === 'wasm' && this.wasmReady;
     const synthCombustionMix = useSamples ? 0.0 : 1.0;
@@ -345,10 +410,21 @@ export class SoundEngine {
         useWasm: useWasm ? 1 : 0,
         running: physics.running,
         limiterActive: physics.limiterActive,
-        masterGain: this.muted ? 0 : this.masterGain,
+        masterGain: this.muted || useGas ? 0 : this.masterGain,
       },
       events: physics.events,
     });
+
+    if (this.gasReady) {
+      // With the ignition off you still hear the engine being turned over, but quietly.
+      const volume = useGas && !this.muted ? this.masterGain * (physics.running ? 1 : 0.35) : 0;
+      this.gasNode.port.postMessage({
+        type: 'drive',
+        drive: buildGasSimDrive(physics, volume),
+        active: volume > 0 && (physics.running || physics.rpm > 30),
+        events: useGas ? physics.events.map(toGasSimEvent).filter(Boolean) : [],
+      });
+    }
 
     if (this.sampleEngine) {
       this.sampleEngine.update(physics, this.masterGain, this.muted);

@@ -15,6 +15,7 @@ const WHEEL_RADIUS_M = 0.325; // ~25.5" tire
 const VEHICLE_MASS_KG = 1480;
 const AIR_DENSITY = 1.225; // kg/m^3 at sea level
 const GRAVITY = 9.81;
+const SUBSTEPS = 8;
 const TARGET_60_MPH_MPS = 60 / 2.236936; // 26.8224 m/s
 const TARGET_100_KMH_MPS = 100 / 3.6; // 27.7778 m/s
 const QUARTER_MILE_M = 402.336;
@@ -54,6 +55,7 @@ export class DrivetrainPhysics {
     this.turboRpm = 14000; // real turbocharger shaft speed (12k - 145k RPM)
     this.wastegateOpen = 0; // 0..1 wastegate valve bypass opening
     this.load = 0; // 0..1 acoustic load factor
+    this.pedalThrottle = 0; // 0..1 throttle plate after shift lifts and blips, without idle air
     this.limiterActive = false;
     this.limiterPhase = 0;
 
@@ -95,7 +97,8 @@ export class DrivetrainPhysics {
     this.demoPullActive = false;
     this.demoPullPhase = 'idle';
 
-    // One-shot audio events queued for the audio engine each frame
+    // One-shot events for the sound and the 3D view. The frame loop in main.js clears them once both have
+    // seen them, because gear shifts are queued between steps.
     this.events = [];
 
     this.applyEngineDefaults('s54');
@@ -343,9 +346,13 @@ export class DrivetrainPhysics {
   }
 
   step(dt) {
-    const clampedDt = Math.min(dt, 0.05);
-    this.events.length = 0;
+    // The clutch is a stiff spring: at one step per 60 Hz frame the F1 cars swing by thousands of rpm
+    // from frame to frame, which is seen on the gauges and heard as noise.
+    const subDt = Math.min(dt, 0.05) / SUBSTEPS;
+    for (let i = 0; i < SUBSTEPS; i++) this._substep(subDt);
+  }
 
+  _substep(clampedDt) {
     // Optional hands-free demo pull (1st -> 4th -> decel coast)
     if (this.demoPullActive) {
       this._stepDemoPull(clampedDt);
@@ -406,6 +413,8 @@ export class DrivetrainPhysics {
       this.ignitionCutTimer -= clampedDt;
       ignitionCut = true;
     }
+
+    this.pedalThrottle = effectiveThrottle;
 
     // Idle air control valve (IACV) catches rapidly falling RPM right at idle
     const idleError = eng.idleRpm - this.rpm;
@@ -644,7 +653,7 @@ export class DrivetrainPhysics {
     }
 
     // Misfire under load also pops occasionally
-    if (this.running && combResult.isMisfiring && this.throttle > 0.25 && Math.random() < 0.12) {
+    if (this.running && combResult.isMisfiring && this.throttle > 0.25 && Math.random() < 0.12 / SUBSTEPS) {
       this.events.push({ type: 'overrunPop', intensity: 0.7 });
     }
 

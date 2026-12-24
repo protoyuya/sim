@@ -12,7 +12,7 @@ import {
 } from './presets.js';
 import { DrivetrainPhysics } from './physics.js';
 import { TRACKS, TrackDriver } from './track-driver.js';
-import { SoundEngine } from './audio/sound-engine.js';
+import { SoundEngine, AUDIO_MODES } from './audio/sound-engine.js';
 import { InstrumentCluster } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
 import { EngineCutawayView } from './ui/engine-cutaway.js';
@@ -145,8 +145,8 @@ function setUiMode(mode, { forceS54 = false } = {}) {
   tabAdvancedBtn.setAttribute('aria-selected', String(!isSimple));
 
   if (isSimple) {
-    sound.setAudioMode('wasm');
-    audioModeBtn.textContent = 'Audio: WASM 1D Gas';
+    sound.setAudioMode('gas');
+    audioModeBtn.textContent = AUDIO_MODES.gas;
   }
 
   if (isSimple && forceS54 && physics.config.engineId !== 's54') {
@@ -160,7 +160,7 @@ function saveSettings() {
   try {
     const payload = {
       config: { ...physics.config },
-      audioMode: sound.audioMode,
+      soundMode: sound.audioMode,
       volume: Number(volumeSlider.value),
       muted: sound.muted,
       unit: cluster.unit,
@@ -202,14 +202,10 @@ function loadSettings() {
       if (typeof data.config.autoClutch === 'boolean') physics.config.autoClutch = data.config.autoClutch;
       if (typeof data.config.autoBlip === 'boolean') physics.config.autoBlip = data.config.autoBlip;
     }
-    if (data.audioMode === 'synth' || data.audioMode === 'hybrid' || data.audioMode === 'wasm') {
-      sound.setAudioMode(data.audioMode);
-      audioModeBtn.textContent =
-        data.audioMode === 'hybrid'
-          ? 'Audio: Real Samples'
-          : data.audioMode === 'wasm'
-            ? 'Audio: WASM 1D Gas'
-            : 'Audio: Pure Synth';
+    // Older saves have `audioMode`. It is ignored, so that everyone starts on the gas simulation once.
+    if (data.soundMode in AUDIO_MODES) {
+      sound.setAudioMode(data.soundMode);
+      audioModeBtn.textContent = AUDIO_MODES[sound.audioMode];
     }
     if (typeof data.volume === 'number') {
       volumeSlider.value = String(Math.max(0, Math.min(100, data.volume)));
@@ -692,15 +688,9 @@ function initControls() {
 
   audioModeBtn.addEventListener('click', async () => {
     await ensureAudioStarted();
-    const order = ['hybrid', 'wasm', 'synth'];
-    const nextMode = order[(order.indexOf(sound.audioMode) + 1) % order.length];
-    sound.setAudioMode(nextMode);
-    audioModeBtn.textContent =
-      nextMode === 'hybrid'
-        ? 'Audio: Real Samples'
-        : nextMode === 'wasm'
-          ? 'Audio: WASM 1D Gas'
-          : 'Audio: Pure Synth';
+    const order = Object.keys(AUDIO_MODES);
+    sound.setAudioMode(order[(order.indexOf(sound.audioMode) + 1) % order.length]);
+    audioModeBtn.textContent = AUDIO_MODES[sound.audioMode];
     saveSettings();
   });
 
@@ -840,6 +830,7 @@ function frame(now) {
   scene3d.render(dt, physics);
   dynoGraph.render(physics);
   cutaway.render(dt, physics);
+  physics.events.length = 0; // the sound and the 3D flames have seen them
   updateShiftLights();
   updateActiveGearUI();
 
