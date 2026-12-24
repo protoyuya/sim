@@ -6,7 +6,7 @@ import { AERO_SETUPS } from '../presets.js';
 export const SPEC_FIELDS = [
   'rotary', 'litres', 'boreStroke', 'compression', 'rodRatio', 'idle', 'redline', 'inertia',
   'breath', 'evo', 'evc', 'ivo', 'ivc', 'camPhase', 'friction', 'heat', 'fuelCooling', 'burnVar', 'burnDur', 'headerDia',
-  'crossAfter', 'valveRpm', 'crossMix', 'steep', 'exNoise', 'airHz', 'runnerLen', 'plenum', 'ductLen',
+  'crossAfter', 'valveRpm', 'crossMix', 'steep', 'exNoise', 'airHz', 'runnerLen', 'plenum', 'ductLen', 'itb', 'boxLeak',
   'blown', 'flutter', 'electric', 'boostBar', 'spool', 'whistle', 'motorW', 'crackle',
   'exLevel', 'inLevel', 'mechLevel', 'gearWhine', 'block0', 'block1', 'block2',
   'mass', 'grip', 'driven', 'cdA', 'clA', 'efficiency', 'shiftTime', 'wheelR', 'manual', 'gears',
@@ -26,7 +26,7 @@ const BLOWN = { none: 0, turbo: 1, supercharger: 2 };
 const ROAD = { evo: 122, evc: 380, ivo: 341, ivc: 598, breath: 1.15, burnVar: 0.035, burnDur: 52, friction: 1, heat: 1, driven: 0.72 };
 const F1 = {
   evo: 112, evc: 396, ivo: 324, ivc: 612, breath: 1.35, burnVar: 0.05, burnDur: 60, friction: 1.7, heat: 1, driven: 0.52, inertia: 0.045,
-  boreStroke: 2.3, rodRatio: 2.6, runner: 0.13, plenum: 9, duct: 0.25, pipeMm: 74, race: true, block: [1400, 2900, 5200],
+  boreStroke: 2.3, rodRatio: 2.6, runner: 0.13, plenum: 9, duct: 0.25, pipeMm: 74, race: true, itb: true, block: [1400, 2900, 5200],
 };
 const DRIVER_KG = 80;
 const EVEN_BANKS = [0, 1];
@@ -34,12 +34,12 @@ const EVEN_BANKS = [0, 1];
 const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
 const TUNING = {
-  s54: { ...ROAD, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
-    breath: 1.09, runner: 0.37, ivo: 338, evc: 382, ivc: 612, heat: 1.07, friction: 0.82, camPhase: 34 },
-  s65_v8: { ...ROAD, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
-    breath: 1.03, runner: 0.24, ivo: 340, evc: 381, ivc: 583, heat: 1.01, friction: 0.81, camPhase: 36 },
-  gt3_flat6: { ...ROAD, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
-    breath: 1.42, runner: 0.38, ivo: 324, evc: 391, ivc: 603, heat: 1.04, friction: 0.75, camPhase: 26 },
+  s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
+    breath: 1.19, runner: 0.38, ivo: 328, evc: 389, ivc: 618, heat: 1.08, friction: 0.8, camPhase: 20 },
+  s65_v8: { ...ROAD, itb: true, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
+    breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.01, friction: 0.83, camPhase: 50 },
+  gt3_flat6: { ...ROAD, itb: true, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
+    breath: 1.23, runner: 0.5, ivo: 325, evc: 390, ivc: 618, heat: 1.04, friction: 0.75, camPhase: 17 },
   jz2_gte: { ...ROAD, inertia: 0.21, banks: [0], evo: 128, pipeMm: 89, steep: 1.0,
     breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
   coyote_v8: { ...ROAD, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
@@ -50,12 +50,12 @@ const TUNING = {
     breath: 0.82, runner: 0.21, ivo: 342, evc: 377, ivc: 608, heat: 0.9, friction: 1.13 },
   ferrari_f136: { ...ROAD, fuelCooling: 0.08, driven: 0.82, inertia: 0.24, banks: EVEN_BANKS, pipeMm: 64, steep: 1.15,
     breath: 1.22, runner: 0.32, ivo: 342, evc: 379, ivc: 602, heat: 1.01, friction: 0.75, camPhase: 26 },
-  lexus_lfa_v10: { ...ROAD, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
-    breath: 1.28, runner: 0.27, ivo: 323, evc: 393, ivc: 585, heat: 0.99, friction: 0.84, camPhase: 33 },
+  lexus_lfa_v10: { ...ROAD, itb: true, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
+    breath: 1.37, runner: 0.33, ivo: 312, evc: 401, ivc: 601, heat: 1.02, friction: 0.85, camPhase: 50 },
   f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35,
-    breath: 1.41, runner: 0.14, ivo: 318, evc: 400, ivc: 602, heat: 1.08, friction: 1.68 },
+    breath: 1.72, runner: 0.22, ivo: 331, evc: 391, ivc: 617, heat: 1.02, friction: 1.31 },
   f1_v10_2004: { ...F1, banks: EVEN_BANKS, steep: 1.4,
-    breath: 1.82, runner: 0.16, ivo: 315, evc: 403, ivc: 615, heat: 1.08, friction: 1.44 },
+    breath: 1.71, runner: 0.14, ivo: 328, evc: 394, ivc: 613, heat: 1.08, friction: 0.93 },
   f1_v8_2012: { ...F1, banks: EVEN_BANKS, steep: 1.4,
     breath: 2.0, runner: 0.15, ivo: 316, evc: 401, ivc: 602, heat: 1.12, friction: 1.1 },
   f1_v6_hybrid: { ...F1, fuelCooling: 0.15, banks: [0], evo: 118, steep: 1.1, motorW: 120000,
@@ -199,7 +199,9 @@ export function buildSimSpec(physics) {
   const headerLen = size.lengthM * config.runnerLenScale;
   const headerDia = size.diameterM * config.pipeDiaScale;
   const { sections, crossAfter } = buildExhaust(physics, tune, turbo);
-  const itb = intake.id === 'itb';
+  // The part puts a throttle on each cylinder of any engine. Some engines left the factory with them.
+  const itb = intake.forcedInduction === 'none' && (tune.itb || intake.id === 'itb');
+  const airbox = { stock: 3.5, open_cone: 2.2, itb: 4.5 }[intake.id] * litres; // litres, in front of the throttles
   const aero = AERO_SETUPS[eng.sound.defaultAero];
   const block = tune.block || [850, 1900, 3600];
 
@@ -231,8 +233,10 @@ export function buildSimSpec(physics) {
     exNoise: 1,
     airHz: 11000,
     runnerLen: tune.runner,
-    plenum: tune.plenum || litres * (itb ? 0.9 : 1.2),
-    ductLen: tune.duct || (itb ? 0.22 : 0.45),
+    plenum: itb ? airbox : tune.plenum || litres * 1.2,
+    ductLen: tune.duct || { stock: 0.5, itb: 0.18 }[intake.id] || 0.35,
+    itb: itb ? 1 : 0,
+    boxLeak: { stock: 0.03, itb: 0.3 }[intake.id] || 0.1,
     blown: BLOWN[intake.forcedInduction] || 0,
     flutter: eng.turboFlutter ? 1 : 0,
     electric: intake.id === 'f1_turbo' ? 1 : 0,

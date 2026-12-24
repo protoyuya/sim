@@ -15,6 +15,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
 - **One simulation for the power and the sound**:
   - Each cylinder has a volume, pressure, temperature and gas mass, simulated 96,000 times a second in WebAssembly. Pressure waves run through the headers, X-pipe, cat, muffler and tailpipe and reflect at every joint, and what leaves the tailpipe is the sound.
   - Converters are bricks of narrow channels that resist the flow. Mufflers are either chambers that turn the gas around or a perforated tube packed with fibres, depending on the car, and some open a flap at high revs.
+  - Engines that left the factory with a throttle for each cylinder (both M3s, the 911 GT3, the LFA and the older F1 cars) have one here too, fed from an airbox. The others share one throttle.
   - The exhaust gas cools on its way out, and the pipes warm up as you drive. In the M3 it arrives at the tail at about 150 °C when idling and 700 °C at full power. Sound travels faster in hot gas, so the notes shift.
   - The same gas pressure pushes the pistons. That torque turns the crank, and goes through the clutch and gearbox to the tyres, so starting, idling, blips, the rev limiter, gear changes and wheelspin are heard because they happen.
   - Every part, slider and ECU setting changes the simulation, and so both the sound and the measured power curve. Power and torque of the standard cars are within 8% of the figures quoted for the real ones.

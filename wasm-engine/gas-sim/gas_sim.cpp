@@ -8,7 +8,7 @@
 namespace {
 
 constexpr int MAX_CYL = 16, MAX_PIPES = 12, PIPE_FIELDS = 8, BLOCK = 128;
-constexpr int SCALARS = 63;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
+constexpr int SCALARS = 65;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
 constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * PIPE_FIELDS;
 constexpr int FADE = static_cast<int>(gas::SR * 0.06);
 
@@ -36,6 +36,8 @@ Spec readSpec() {
         *f = *p++;
     s.crossAfter = static_cast<int>(*p++);
     for (double* f : {&s.valveRpm, &s.crossMix, &s.steep, &s.exNoise, &s.airHz, &s.runnerLen, &s.plenum, &s.ductLen}) *f = *p++;
+    s.itb = *p++ > 0.5;
+    s.boxLeak = *p++;
     s.blown = static_cast<gas::Blown>(static_cast<int>(*p++));
     s.flutter = *p++ > 0.5;
     s.electric = *p++ > 0.5;

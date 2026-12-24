@@ -213,6 +213,8 @@ struct EngineSpec {
 
     double runnerLen = 0.32, plenum = 3.0;       // metres, litres
     double ductLen = 0.45;
+    bool   itb = false;                          // a throttle for each cylinder; the plenum is then the airbox in front
+    double boxLeak = 0.05;                       // how much of the sound inside the airbox gets through its walls
 
     Blown  blown = Blown::None;
     double boostBar = 0, spool = 1.0, whistle = 1.0;
@@ -247,6 +249,7 @@ public:
         if (car.gear > car.spec.gears) car.gear = car.spec.gears;
         controls = e.controls; omega = e.omega; thetaDeg = std::fmod(e.thetaDeg, cycle);
         thr = e.thr; thrLP = e.thrLP; idleTrim = e.idleTrim; heat = e.heat; turbo = e.turbo; pPlenum = e.pPlenum;
+        for (auto& c : cyls) c.Pport = pPlenum;
         ignition = e.ignition; starter = e.starter; retard = e.retard; catchT = e.catchT;
     }
 
@@ -335,7 +338,9 @@ private:
         double Ux = 0;                                     // last exhaust flow
         double trim = 1;                                   // each cylinder is a little different
         double lastPh = 0;
-        Pipe   runner;
+        Pipe   runner;                                     // from the intake valve to the plenum, or to its own throttle
+        double Pport = PATM;                               // behind its own throttle
+        Pipe   trumpet;                                    // from its own throttle to the airbox
     };
     struct Header {
         Pipe pipe;
@@ -358,7 +363,7 @@ private:
     std::vector<Header>   headers;
     std::vector<Bank>     banks;
     Pipe duct;
-    OnePole ductTip, inNoise;
+    OnePole ductTip, inNoise, boxWall;
     Rng rng;
 
     double cycle = 720, norm = 1;             // shaft degrees per cycle; scale to 4-stroke degrees
@@ -367,6 +372,7 @@ private:
 
     double omega = 0, thetaDeg = 0, rateLP = 0, lastRpm = 0, catchT = 0, starter = 0, limitHold = 0;
     double thr = 0, thrLP = 0, idleAir = 0, idleTrim = 0.02, idleSpark = 1, kOpen = 0, kClose = 0;
+    double pBox = PATM, portSum = 0, hissSum = 0;
     double pPlenum = PATM, boost = 0, turbo = 0, exFlow = 0, exFlowRef = 1;
     double heat = 0.4, peakTorque = 100, torqueNow = 0, showT = 0, lastThr = 0;
     double retard = 0, camShift = 0, airMg = 0, shownAdvance = 0, knocking = 0, misfiring = 0;
@@ -417,7 +423,9 @@ private:
             c.V = volume(0); c.m = PATM * c.V / (RGAS * 400);
             const double Sr = 0.28 * pistonA * spec.breath;
             // No broadband loss in the runner: it would act as an air leak.
-            c.runner.init(spec.runnerLen * (1 + 0.008 * rng.bi()), Sr, cIn, rhoIn, 6500, 1.0, 0);
+            const double runner = spec.runnerLen * (1 + 0.008 * rng.bi()), port = spec.itb ? std::min(0.09, runner * 0.4) : runner;
+            c.runner.init(port, Sr, cIn, rhoIn, 6500, 1.0, 0);
+            if (spec.itb) c.trumpet.init(runner - port, Sr * 1.15, cIn, rhoIn, 6500, 1.0, 0);
             int h = c.s.header;
             if (h < 0) h = static_cast<int>(headers.size());
             if (h >= static_cast<int>(headers.size())) {
@@ -447,7 +455,7 @@ private:
 
         duct.init(spec.ductLen, Athr * 1.7, cIn, rhoIn, 7000, 0.97, 0);
         ductTip.set(clampd(0.18 * cIn / std::sqrt(Athr * 1.7 / PI), 500, 6000));
-        inNoise.set(3500);
+        inNoise.set(3500); boxWall.set(200);
 
         for (int i = 0; i < 3; ++i) res[i].bandpass(spec.block[i], i == 0 ? 2.2 : 3.0, SR);
         tickLp.set(5500); knockHp.set(700); mechLp.set(9000);
@@ -711,19 +719,49 @@ private:
             intakeMass(c, valveFlow(c.P, c.T, c.V, Pp, 315, c.runner.Z, Aiv, Up));
         }
         const double inF = c.runner.outB + c.runner.Z * Up;
-        const double inB = pPlenum - PATM - c.runner.outF;
-        runnerFlow += (c.runner.outF - inB) * c.runner.Y;
+        const double inB = (spec.itb ? c.Pport : pPlenum) - PATM - c.runner.outF;
+        const double Ur = (c.runner.outF - inB) * c.runner.Y;
+        if (spec.itb) stepThrottle(c, Ur, runnerFlow); else runnerFlow += Ur;
         c.runner.send(inF, inB);
+    }
+
+    // ---- a cylinder's own throttle ------------------------------------------------------
+    double opened() const { return std::min(1.0, (spec.itb ? 0.25 : 1.0) * (0.0004 + idleAir) + std::pow(thr, 1.7)); }
+
+    // Ur: flow out of the runner into the short space behind the throttle.
+    void stepThrottle(Cylinder& c, double Ur, double& boxFlow) {
+        c.trumpet.arrive(1.0);
+        const double A = 0.33 * pistonA * spec.breath, V = A * 0.03;     // of the throttle: 50 mm across in the S54, 3 cm long
+        double Ut = 0;
+        const double md = valveFlow(c.Pport, 320, V, PATM + 2 * c.trumpet.outB, 310, c.trumpet.Z, A * opened(), Ut);
+        c.Pport = clampd(c.Pport + 1.4 * DT / V * (Ur * c.Pport - md * RGAS * 312), 0.12 * PATM, 3 * PATM);
+        if (omega < 5) c.Pport += (PATM - c.Pport) * DT * 3;
+        const double end = pBox - PATM - c.trumpet.outF;                 // the airbox end
+        boxFlow += (c.trumpet.outF - end) * c.trumpet.Y;
+        c.trumpet.send(c.trumpet.outB + c.trumpet.Z * Ut, end);
+        portSum += c.Pport; hissSum += std::fabs(Ut) * c.trumpet.Z;
+    }
+
+    // The airbox in front of the throttles, and its inlet.
+    void stepAirbox(double boxFlow, double& in) {
+        const double inF = pBox - PATM - duct.outB, Ud = (inF - duct.outB) * duct.Y;
+        pBox = clampd(pBox + 1.4 * DT / Vpl * PATM * (boxFlow - Ud), 0.5 * PATM, 2 * PATM);
+        const double back = -ductTip.lp(duct.outF) * 0.96, n = static_cast<double>(cyls.size());
+        const double hiss = inNoise.lp(rng.bi()) * hissSum / n * 0.05;
+        in = duct.outF + back + spec.boxLeak * boxWall.hp(boxFlow) / (n * cyls[0].trumpet.Y) + hiss;
+        duct.send(inF, back);
+        pPlenum += (portSum / n - pPlenum) * DT * 120;                   // what a pressure gauge shows
+        portSum = hissSum = 0;
     }
 
     // ---- intake manifold, throttle and air inlet -------------------------------------
     void stepIntake(double runnerFlow, double& in) {
         duct.arrive(1.0);
+        if (spec.itb) { stepAirbox(runnerFlow, in); return; }
         // The duct's engine end is at the throttle, its far end is the open inlet.
-        const double open = std::min(1.0, 0.0004 + idleAir + std::pow(thr, 1.7));
         const double Pin = PATM + boost + 2 * duct.outB;
         double Ud = 0;
-        const double md = valveFlow(pPlenum, 320, Vpl, Pin, 310, duct.Z, Athr * open, Ud);
+        const double md = valveFlow(pPlenum, 320, Vpl, Pin, 310, duct.Z, Athr * opened(), Ud);
         pPlenum += 1.4 * DT / Vpl * (runnerFlow * pPlenum - md * RGAS * 312);
         if (omega < 5) pPlenum += (PATM - pPlenum) * DT * 3;
         pPlenum = clampd(pPlenum, 0.12 * PATM, 6 * PATM);
