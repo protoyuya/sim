@@ -1,4 +1,4 @@
-// C interface between gas_sim.hpp and JavaScript. See js/audio/gas-sim-spec.js for the other side.
+// C interface between the simulation and JavaScript. js/audio/sim-core.js is the other side.
 #include "gas_sim.hpp"
 
 #include <memory>
@@ -8,94 +8,105 @@
 namespace {
 
 constexpr int MAX_CYL = 16, MAX_PIPES = 8, BLOCK = 128;
-constexpr int SCALARS = 37;                       // must match SPEC_FIELDS in js/audio/gas-sim-spec.js
+constexpr int SCALARS = 62;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
 constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * 4;
 constexpr int FADE = static_cast<int>(gas::SR * 0.06);
 
 double specBuf[SPEC_SIZE];                        // scalars, cylinder count, cylinders, pipe count, pipes
-double levelBuf[3];                               // calibration result: exhaust, intake, mechanical
-double driveBuf[10];
+double levelBuf[3];                               // loudness correction: exhaust, intake, mechanical
+double controlBuf[10];
+double telemetryBuf[32];
 float  out[BLOCK * 2];
 
 std::unique_ptr<gas::Engine> engine, old;
 gas::Studio studio;
 int fade = 0;
+double clockS = 0;
 
-gas::EngineSpec readSpec() {
-    gas::EngineSpec s;
+struct Spec { gas::EngineSpec engine; gas::CarSpec car; };
+
+Spec readSpec() {
+    Spec spec;
+    gas::EngineSpec& s = spec.engine;
+    gas::CarSpec& c = spec.car;
     const double* p = specBuf;
     s.rotary = *p++ > 0.5;
     for (double* f : {&s.litres, &s.boreStroke, &s.compression, &s.rodRatio, &s.idle, &s.redline, &s.inertia,
-                      &s.breath, &s.evo, &s.evc, &s.ivo, &s.ivc, &s.friction, &s.burnVar, &s.burnDur, &s.headerDia})
+                      &s.breath, &s.evo, &s.evc, &s.ivo, &s.ivc, &s.camPhase, &s.friction, &s.heat, &s.fuelCooling, &s.burnVar, &s.burnDur, &s.headerDia})
         *f = *p++;
     s.crossAfter = static_cast<int>(*p++);
     for (double* f : {&s.crossMix, &s.steep, &s.exNoise, &s.airHz, &s.runnerLen, &s.plenum, &s.ductLen}) *f = *p++;
     s.blown = static_cast<gas::Blown>(static_cast<int>(*p++));
-    for (double* f : {&s.boostBar, &s.spool, &s.whistle, &s.crackle, &s.exLevel, &s.inLevel, &s.mechLevel, &s.gearWhine,
-                      &s.block[0], &s.block[1], &s.block[2]})
+    s.flutter = *p++ > 0.5;
+    s.electric = *p++ > 0.5;
+    for (double* f : {&s.boostBar, &s.spool, &s.whistle, &s.motorW, &s.crackle, &s.exLevel, &s.inLevel, &s.mechLevel,
+                      &s.gearWhine, &s.block[0], &s.block[1], &s.block[2]})
         *f = *p++;
+    for (double* f : {&c.mass, &c.grip, &c.driven, &c.cdA, &c.clA, &c.efficiency, &c.shiftTime, &c.wheelR}) *f = *p++;
+    c.manual = *p++ > 0.5;
+    c.gears = std::min(gas::MAX_GEARS, static_cast<int>(*p++));
+    for (double& r : c.ratio) r = *p++;           // reverse, then first to eighth
+    p = specBuf + SCALARS;
     const int cylinders = std::min(MAX_CYL, static_cast<int>(*p++));
     for (int i = 0; i < cylinders; ++i, p += 4)
         s.cyl.push_back({p[0], static_cast<int>(p[1]), p[2], static_cast<int>(p[3])});
     p = specBuf + SCALARS + 1 + MAX_CYL * 4;
     const int pipes = std::min(MAX_PIPES, static_cast<int>(*p++));
     for (int i = 0; i < pipes; ++i, p += 4) s.exhaust.push_back({p[0], p[1], p[2], p[3]});
-    return s;
+    return spec;
 }
 
-gas::Drive readDrive() {
-    gas::Drive d;
-    d.rpm = driveBuf[0]; d.throttle = driveBuf[1]; d.boostPa = driveBuf[2]; d.turbo = driveBuf[3];
-    d.vel = driveBuf[4]; d.gearHz = driveBuf[5]; d.ignition = driveBuf[6] > 0.5; d.sparkCut = driveBuf[7] > 0.5;
-    return d;
+gas::Controls readControls() {
+    gas::Controls c;
+    c.throttle = controlBuf[0]; c.brake = controlBuf[1]; c.clutch = controlBuf[2];
+    c.ignition = controlBuf[3] > 0.5; c.autoClutch = controlBuf[4] > 0.5; c.autoBlip = controlBuf[5] > 0.5;
+    c.afr = controlBuf[6]; c.advance = controlBuf[7];
+    return c;
 }
 
 }  // namespace
 
-EXPORT(spec_ptr)     double* specPtr()  { return specBuf; }
-EXPORT(spec_scalars) int specScalars()  { return SCALARS; }
-EXPORT(max_cyl)      int maxCyl()       { return MAX_CYL; }
-EXPORT(levels_ptr)   double* levelsPtr(){ return levelBuf; }
-EXPORT(drive_ptr)    double* drivePtr() { return driveBuf; }
+EXPORT(spec_ptr)      double* specPtr()      { return specBuf; }
+EXPORT(spec_scalars)  int specScalars()      { return SCALARS; }
+EXPORT(levels_ptr)    double* levelsPtr()    { return levelBuf; }
+EXPORT(controls_ptr)  double* controlsPtr()  { return controlBuf; }
+EXPORT(telemetry_ptr) double* telemetryPtr() { return telemetryBuf; }
+EXPORT(trace_ptr)     float* tracePtr()      { static float none[72]; return engine ? engine->trace : none; }
 
-// Measure the levels of the engine in the spec buffer. Slow, so js/audio/gas-sim-calibrator.js does it in a worker.
-EXPORT(calibrate) void calibrate() {
-    const gas::Levels l = gas::Engine::calibrate(readSpec());
-    levelBuf[0] = l.ex; levelBuf[1] = l.in; levelBuf[2] = l.mech;
+// Hold the engine in the spec buffer at one speed and full throttle. Returns Nm at the crank and fills the
+// level buffer. Slow, so js/audio/dyno-worker.js does it off the audio thread.
+EXPORT(dyno) double dyno(double rpm, double seconds) {
+    const auto r = gas::Engine::dyno(readSpec().engine, rpm, readControls(), seconds);
+    levelBuf[0] = r.levels.ex; levelBuf[1] = r.levels.in; levelBuf[2] = r.levels.mech;
+    telemetryBuf[0] = r.mapBar; telemetryBuf[1] = r.airMg;
+    return r.nm;
 }
 
-// Swap in the engine described by the spec and level buffers, with a short crossfade from the current one.
-EXPORT(load) void load() {
+// Swap in the car described by the spec and level buffers, with a short crossfade.
+// keep: the same car with another part, so it carries on at the same speed.
+EXPORT(load) void load(int keep) {
+    const Spec s = readSpec();
+    auto next = std::make_unique<gas::Engine>(s.engine, s.car, gas::Levels{levelBuf[0], levelBuf[1], levelBuf[2]});
+    if (keep && engine) next->inherit(*engine);
     old = std::move(engine);
-    engine = std::make_unique<gas::Engine>(readSpec(), gas::Levels{levelBuf[0], levelBuf[1], levelBuf[2]});
-    engine->drive = readDrive();
-    engine->settle();
+    engine = std::move(next);
     fade = old ? FADE : 0;
 }
 
-// Read the drive buffer: car state, then volume and microphone.
-EXPORT(update) void update() {
-    if (engine) engine->drive = readDrive();
-    if (old) old->drive = readDrive();
-    studio.volume = driveBuf[8];
-    studio.mic = static_cast<int>(driveBuf[9]);
-}
+EXPORT(shift) void shift(int gear) { if (engine) engine->car.shift(gear, engine->controls); }
+EXPORT(stop_car) void stopCar() { if (engine) engine->car.reset(); }
 
-EXPORT(event) void event(int kind, double amount) {
-    if (!engine) return;
-    switch (kind) {
-        case 0: engine->pop(amount); break;
-        case 1: engine->flutter(amount); break;
-        case 2: engine->cancelFlutter(); break;
-        case 3: engine->clunkGear(amount); break;
-        case 4: engine->grind(amount); break;
-    }
-}
-
-// Render up to 128 frames of interleaved stereo at 48 kHz.
+// Render up to 128 frames of interleaved stereo at 48 kHz, which also moves the car on by that much time.
 EXPORT(render) float* render(int frames) {
     frames = std::min(frames, BLOCK);
-    if (!engine) { std::fill(out, out + BLOCK * 2, 0.0f); return out; }
+    clockS += frames / static_cast<double>(gas::RATE);
+    std::fill(out, out + BLOCK * 2, 0.0f);
+    if (!engine) return out;
+    engine->controls = readControls();
+    if (old) old->controls = engine->controls;
+    studio.volume = controlBuf[8];
+    studio.mic = static_cast<int>(controlBuf[9]);
+    if (engine->asleep() && !engine->controls.ignition) { old.reset(); fade = 0; return out; }
     studio.render(out, frames, [](double* x) {
         engine->step(x[0], x[1], x[2], x[3]); x[4] = engine->road;
         if (fade > 0) {
@@ -107,4 +118,18 @@ EXPORT(render) float* render(int frames) {
     });
     if (fade == 0) old.reset();
     return out;
+}
+
+// Fill the telemetry buffer. Same order as TELEMETRY in js/audio/sim-core.js.
+EXPORT(measure) void measure() {
+    if (!engine) return;
+    const gas::Engine& e = *engine;
+    const gas::Drivetrain& c = e.car;
+    const double t[] = {
+        clockS, e.rpm(), e.throttle(), (e.manifoldPa() - gas::PATM) / 6894.76, e.turboSpeed(), e.torque(),
+        c.vel * (c.reversing ? -1 : 1), static_cast<double>(c.shownGear()), c.shifting ? 1.0 : 0.0, e.limiter() ? 1.0 : 0.0,
+        e.running() ? 1.0 : 0.0, c.drag, c.downforce, c.distance, c.slip, c.accel, e.airPerCylinderMg(), e.sparkAdvance(),
+        e.cylinderDeg(), e.cylinderBar(), e.knockLevel(), e.misfireLevel(), e.sparking() ? 1.0 : 0.0, c.launchHold ? 1.0 : 0.0,
+    };
+    std::copy(std::begin(t), std::end(t), telemetryBuf);
 }

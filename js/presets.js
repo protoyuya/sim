@@ -17,41 +17,16 @@ export const ENGINES = {
     strokeCycle: 720, // 4-stroke
     // Firing angles in degrees (0-720) for 1-5-3-6-2-4, slight real-world pulse grouping
     firingAngles: [0, 120, 240, 360, 480, 600],
-    cylinderGains: [1.0, 0.96, 1.03, 0.98, 1.02, 0.97],
     idleRpm: 850,
     redlineRpm: 8000,
-    maxRpm: 8400,
     tachMax: 9000,
-    inertia: 0.095, // rev-happy S54 rotating assembly
-    engineBraking: 0.56,
-    // Torque curve: [rpm, Nm]
-    torqueCurve: [
-      [800, 165],
-      [1500, 235],
-      [2500, 295],
-      [3500, 330],
-      [4900, 365],
-      [6500, 355],
-      [7900, 315],
-      [8400, 240],
-    ],
-    // Acoustic DNA — calibrated via STFT/FFT analysis of 3 real E46 M3 references
-    // (exterior pull, 90s compilation & interior cabin):
-    // Strong 188Hz fundamental + 555-614Hz 3rd-harmonic metallic bark + 1.4-1.6kHz rasp edge
+    // The real engine's peak power and torque. tests/physics.test.js holds the simulation to them.
+    published: { hp: 338, hpRpm: 7900, nm: 365, nmRpm: 4900 },
     sound: {
-      pulseSharpness: 0.80,       // crisp metallic exhaust pulse
-      raspAmount: 0.92,           // iconic S54 mid-high metallic rasp
-      raspFreq: 585,              // Hz — real measured E46 M3 S54 bark/rasp peak (555-614 Hz across pulls)
-      bodyFreq: 188,              // Hz — real measured E46 M3 fundamental body resonance
-      screamFreq: 1520,           // Hz — real measured upper metallic rasp edge (smooth rolloff above 2.8kHz)
-      subHarmonic: 0.14,          // smooth I6 balance
-      idleJitter: 0.18,
       mechanicalWhine: 0.16,      // solid lifters / VANOS / timing chain
       runnerLenM: [0.54, 0.63],   // 21-25 in stepped primaries into 6-into-2
       primaryDiaMm: 44.5,
       pipeLenM: 1.65,
-      wallMm: 1.4,
-      raspPeakRpm: 3800,          // real measured 3,660-4,090 RPM 550Hz metallic bark peak!
       defaultIntake: 'itb',
       defaultHeaders: 'unequal',  // stock S54 Section 1/2 rasp character
       defaultMidpipe: 'sport_cat',
@@ -79,38 +54,15 @@ export const ENGINES = {
     tireGrip: 1.04, // E92 M3 Michelin PS2/PSS -> authentic ~4.1-4.3s 0-60 MPH
     strokeCycle: 720,
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
-    cylinderGains: [1.10, 0.90, 0.94, 1.08, 1.06, 0.92, 1.09, 0.91],
     idleRpm: 780,
     redlineRpm: 8400,
-    maxRpm: 8600,
     tachMax: 9000,
-    inertia: 0.088, // ultra-oversquare motorsport V8 snaps fast
-    engineBraking: 0.62,
-    torqueCurve: [
-      [780, 195],
-      [2000, 315],
-      [3900, 400],
-      [5500, 395],
-      [7000, 385],
-      [8300, 355],
-      [8600, 280],
-    ],
-    // Calibrated via STFT/FFT analysis of a real E92 M3 S65 downshift + pull:
-    // Deep 129-151Hz V8 growl + massive 420-474Hz V8 midrange bark + hot 1.2-5kHz metallic scream!
+    published: { hp: 414, hpRpm: 8300, nm: 400, nmRpm: 3900 },
     sound: {
-      pulseSharpness: 0.88,
-      raspAmount: 0.78,
-      raspFreq: 450,              // Hz — real measured E92 S65 V8 bark peak (~100Hz deeper than E46 S54!)
-      bodyFreq: 138,              // Hz — real measured E92 S65 deep V8 fundamental
-      screamFreq: 2450,           // Hz — real measured hot upper-end metallic scream (-46 to -50dB)
-      subHarmonic: 0.36,          // cross-plane V8 lope
-      idleJitter: 0.22,
       mechanicalWhine: 0.18,
       runnerLenM: [0.52, 0.56],
       primaryDiaMm: 45.0,
       pipeLenM: 1.62,
-      wallMm: 1.2,
-      raspPeakRpm: 4600,
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'sport_cat',
@@ -138,36 +90,15 @@ export const ENGINES = {
     tireGrip: 1.32, // 992 GT3 rear-engine Cup 2 traction -> authentic ~3.2s 0-60 MPH
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
-    cylinderGains: [1.0, 0.98, 1.01, 0.99, 1.0, 0.98],
     idleRpm: 900,
     redlineRpm: 9000,
-    maxRpm: 9300,
     tachMax: 10000,
-    inertia: 0.072, // razor-sharp motorsport flat-6
-    engineBraking: 0.72,
-    torqueCurve: [
-      [900, 190],
-      [2000, 310],
-      [3500, 390],
-      [5000, 435],
-      [6250, 470],
-      [8000, 455],
-      [9000, 415],
-      [9300, 320],
-    ],
+    published: { hp: 502, hpRpm: 8400, nm: 470, nmRpm: 6100 },
     sound: {
-      pulseSharpness: 0.88,
-      raspAmount: 0.52,
-      raspFreq: 1850,
-      bodyFreq: 245,
-      screamFreq: 3550, // pure motorsport howl at 9k
-      subHarmonic: 0.08,
-      idleJitter: 0.22,
       mechanicalWhine: 0.24,
       runnerLenM: [0.58, 0.58],
       primaryDiaMm: 48.0,
       pipeLenM: 1.25,
-      wallMm: 1.1,
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'catless',
@@ -193,42 +124,19 @@ export const ENGINES = {
     compressionRatio: 8.5,
     curbWeightKg: 1555,
     tireGrip: 0.96,
+    factoryBoostPsi: 11.5,
     turboFlutter: true, // Iconic Supra big-single compressor surge flutter!
-    turboSpoolRate: 1.45, // Authentic big-turbo lag below 3,500 RPM -> huge boost hit!
-    boostThresholdRpm: 3400,
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.99],
     idleRpm: 750,
     redlineRpm: 7200,
-    maxRpm: 7600,
     tachMax: 8000,
-    inertia: 0.135,
-    engineBraking: 0.48,
-    // Base NA torque curve (multiplied by 1.28x Twin-Scroll Turbo -> ~360-380 HP realistic MK4 Supra!)
-    torqueCurve: [
-      [750, 145],
-      [1800, 210],
-      [3000, 295],
-      [4200, 365],
-      [5400, 355],
-      [6600, 315],
-      [7200, 280],
-      [7600, 210],
-    ],
+    published: { hp: 320, hpRpm: 5600, nm: 427, nmRpm: 4000 },
     sound: {
-      pulseSharpness: 0.62,
-      raspAmount: 0.28,
-      raspFreq: 1120,
-      bodyFreq: 165, // deep velvety I6 baritone
-      screamFreq: 2350,
-      subHarmonic: 0.14,
-      idleJitter: 0.12,
       mechanicalWhine: 0.1,
       runnerLenM: [0.48, 0.50],
       primaryDiaMm: 45.0,
       pipeLenM: 1.85,
-      wallMm: 1.5,
       defaultIntake: 'turbo',
       defaultHeaders: 'equal',
       defaultMidpipe: 'catless',
@@ -257,37 +165,15 @@ export const ENGINES = {
     strokeCycle: 720,
     // Cross-plane V8 uneven bank-to-bank pulse spacing creates the iconic burble
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
-    // Alternating bank amplitude accentuation simulates 90°/180°/270° bank exhaust overlap
-    cylinderGains: [1.18, 0.82, 0.88, 1.15, 1.12, 0.85, 1.16, 0.84],
     idleRpm: 680,
     redlineRpm: 7500,
-    maxRpm: 7800,
     tachMax: 8000,
-    inertia: 0.145,
-    engineBraking: 0.54,
-    torqueCurve: [
-      [680, 260],
-      [1500, 390],
-      [2800, 470],
-      [4600, 570],
-      [6000, 545],
-      [7000, 490],
-      [7500, 445],
-      [7800, 340],
-    ],
+    published: { hp: 460, hpRpm: 7000, nm: 569, nmRpm: 4600 },
     sound: {
-      pulseSharpness: 0.72,
-      raspAmount: 0.36,
-      raspFreq: 960,
-      bodyFreq: 122, // deep V8 chest rumble
-      screamFreq: 2150,
-      subHarmonic: 0.58, // strong V8 cross-plane lope/burble
-      idleJitter: 0.28,
       mechanicalWhine: 0.08,
       runnerLenM: [0.64, 0.72],
       primaryDiaMm: 47.6,
       pipeLenM: 1.95,
-      wallMm: 1.6,
       defaultIntake: 'open_cone',
       defaultHeaders: 'unequal',
       defaultMidpipe: 'sport_cat',
@@ -310,38 +196,15 @@ export const ENGINES = {
     compressionRatio: 9.0,
     curbWeightKg: 1275,
     tireGrip: 0.96,
+    factoryBoostPsi: 10,
     turboFlutter: false,
-    turboSpoolRate: 1.55, // Authentic twin-turbo rotary lag -> explosive midrange surge!
-    boostThresholdRpm: 3800,
-    strokeCycle: 540, // gives distinctive high-order rotary pitch signature
-    firingAngles: [0, 90, 180, 270, 360, 450],
-    cylinderGains: [1.12, 0.92, 1.1, 0.9, 1.14, 0.88],
+    strokeCycle: 1080, // three shaft turns for all six faces, so two firings per turn
+    firingAngles: [0, 180, 360, 540, 720, 900],
     idleRpm: 1100,
     redlineRpm: 8500,
-    maxRpm: 9000,
     tachMax: 10000,
-    inertia: 0.064, // featherweight rotors spin up & drop instantly
-    engineBraking: 0.46,
-    // Base NA torque curve (multiplied by 1.28x Twin-Turbo -> ~295-310 HP realistic FD3S RX-7!)
-    torqueCurve: [
-      [1100, 88],
-      [2500, 145],
-      [4000, 195],
-      [5500, 232],
-      [6800, 240],
-      [8000, 212],
-      [8500, 192],
-      [9000, 140],
-    ],
+    published: { hp: 255, hpRpm: 6500, nm: 294, nmRpm: 5000 },
     sound: {
-      pulseSharpness: 0.92,
-      raspAmount: 0.72,
-      raspFreq: 2100,
-      bodyFreq: 270,
-      screamFreq: 3800,
-      subHarmonic: 0.42, // bridgeport idle "brap-brap-brap"
-      rotaryBrap: true,
-      idleJitter: 0.55,
       mechanicalWhine: 0.18,
       defaultIntake: 'turbo',
       defaultHeaders: 'equal',
@@ -371,36 +234,15 @@ export const ENGINES = {
     strokeCycle: 720,
     // Even 90° flat-plane firing intervals -> pure exotic high-pitched wail (no cross-plane burble)
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.98, 1.01, 0.99],
     idleRpm: 950,
     redlineRpm: 9000,
-    maxRpm: 9300,
     tachMax: 10000,
-    inertia: 0.075, // lightweight flat-plane crank spins up & drops furiously
-    engineBraking: 0.70,
-    torqueCurve: [
-      [950, 220],
-      [2500, 360],
-      [4000, 455],
-      [6000, 540],
-      [7500, 515],
-      [8800, 465],
-      [9000, 445],
-      [9300, 330],
-    ],
+    published: { hp: 562, hpRpm: 9000, nm: 540, nmRpm: 6000 },
     sound: {
-      pulseSharpness: 0.9,
-      raspAmount: 0.62,
-      raspFreq: 2050,
-      bodyFreq: 235,
-      screamFreq: 3900, // piercing Maranello flat-plane shriek
-      subHarmonic: 0.05, // virtually zero lope — pure even harmonics
-      idleJitter: 0.16,
       mechanicalWhine: 0.2,
       runnerLenM: [0.52, 0.52],
       primaryDiaMm: 46.0,
       pipeLenM: 1.18,
-      wallMm: 0.9, // Inconel 625 thin wall
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'catless',
@@ -429,37 +271,15 @@ export const ENGINES = {
     strokeCycle: 720,
     // 10 cylinders evenly spaced every 72° across 720° -> iconic 5th-order F1 V10 scream!
     firingAngles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 1.0, 0.99, 1.01, 0.99, 1.0],
     idleRpm: 950,
     redlineRpm: 9000,
-    maxRpm: 9500,
     tachMax: 10000,
-    inertia: 0.052, // legendary 0.6s idle-to-9,000 RPM response & razor-fast drop!
-    engineBraking: 0.85,
-    torqueCurve: [
-      [950, 215],
-      [2500, 345],
-      [4200, 425],
-      [6800, 480],
-      [8200, 468],
-      [8700, 450],
-      [9000, 425],
-      [9500, 310],
-    ],
+    published: { hp: 552, hpRpm: 8700, nm: 480, nmRpm: 6800 },
     sound: {
-      pulseSharpness: 0.94,
-      raspAmount: 0.58,
-      raspFreq: 2350,
-      bodyFreq: 260,
-      screamFreq: 4400, // Yamaha-tuned acoustic octave shriek
-      subHarmonic: 0.04,
-      idleJitter: 0.12,
       mechanicalWhine: 0.25,
       runnerLenM: [0.50, 0.50],
       primaryDiaMm: 48.0,
       pipeLenM: 1.48,
-      wallMm: 0.9,
-      exhaustValveRpm: 3000, // Yamaha dual-stage titanium valve opens above 3,000 RPM!
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'catless',
@@ -482,34 +302,14 @@ export const ENGINES = {
     compressionRatio: 13.0,
     curbWeightKg: 660,
     tireGrip: 2.15, // F1 racing slicks
-    launchRpmFrac: 0.60,
     strokeCycle: 720,
     // 12 evenly spaced firing events every 60° -> 6th-order operatic F1 V12 shriek!
     firingAngles: [0, 60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.98, 1.01, 0.99, 1.0, 0.99, 1.01, 0.99],
     idleRpm: 3600,
     redlineRpm: 17000,
-    maxRpm: 17500,
     tachMax: 18000,
-    inertia: 0.032,
-    engineBraking: 1.15,
-    torqueCurve: [
-      [3600, 150],
-      [7000, 240],
-      [11000, 315],
-      [14000, 355],
-      [16200, 340],
-      [17000, 315],
-      [17500, 240],
-    ],
+    published: { hp: 690, hpRpm: 17000 },
     sound: {
-      pulseSharpness: 0.96,
-      raspAmount: 0.55,
-      raspFreq: 2800,
-      bodyFreq: 340,
-      screamFreq: 5200,
-      subHarmonic: 0.03,
-      idleJitter: 0.25,
       mechanicalWhine: 0.32,
       runnerLenM: [0.36, 0.36, 0.37, 0.36, 0.37, 0.36],
       pipeLenM: 1.15,
@@ -535,38 +335,17 @@ export const ENGINES = {
     compressionRatio: 13.5,
     curbWeightKg: 605,
     tireGrip: 2.25, // 2004 F1 grooved/slick race grip
-    launchRpmFrac: 0.62,
     strokeCycle: 720,
     firingAngles: [0, 72, 144, 216, 288, 360, 432, 504, 576, 648],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 1.0, 0.99, 1.01, 0.99, 1.0],
     idleRpm: 4200,
     redlineRpm: 19000,
-    maxRpm: 19500,
     tachMax: 20000,
-    inertia: 0.026, // pneumatic-valve F1 V10 snaps instantaneously
-    engineBraking: 1.35,
-    torqueCurve: [
-      [4200, 165],
-      [8000, 260],
-      [12000, 340],
-      [15500, 385],
-      [18200, 360],
-      [19000, 335],
-      [19500, 250],
-    ],
+    published: { hp: 880, hpRpm: 18300 },
     sound: {
-      pulseSharpness: 0.98,
-      raspAmount: 0.68,
-      raspFreq: 3100,
-      bodyFreq: 380,
-      screamFreq: 5800,
-      subHarmonic: 0.03,
-      idleJitter: 0.28,
       mechanicalWhine: 0.36,
       runnerLenM: [0.33, 0.33, 0.34, 0.33, 0.34, 0.33],
       primaryDiaMm: 50.0,
       pipeLenM: 1.05,
-      wallMm: 0.7, // 0.6-0.8mm F1 Inconel 625!
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
       defaultMidpipe: 'catless',
@@ -589,33 +368,13 @@ export const ENGINES = {
     compressionRatio: 13.2,
     curbWeightKg: 640,
     tireGrip: 2.2,
-    launchRpmFrac: 0.62,
     strokeCycle: 720,
     firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.98, 1.01, 0.99],
     idleRpm: 4000,
     redlineRpm: 18000,
-    maxRpm: 18500,
     tachMax: 20000,
-    inertia: 0.029,
-    engineBraking: 1.25,
-    torqueCurve: [
-      [4000, 130],
-      [8000, 210],
-      [12000, 275],
-      [15500, 315],
-      [17500, 300],
-      [18000, 285],
-      [18500, 210],
-    ],
+    published: { hp: 750, hpRpm: 18000 },
     sound: {
-      pulseSharpness: 0.97,
-      raspAmount: 0.78,
-      raspFreq: 2650,
-      bodyFreq: 310,
-      screamFreq: 5100,
-      subHarmonic: 0.06,
-      idleJitter: 0.3,
       mechanicalWhine: 0.34,
       runnerLenM: [0.35, 0.35, 0.36, 0.35, 0.36, 0.35],
       pipeLenM: 1.1,
@@ -641,36 +400,14 @@ export const ENGINES = {
     compressionRatio: 11.5,
     curbWeightKg: 798,
     tireGrip: 2.25,
-    launchRpmFrac: 0.68,
     turboFlutter: false,
-    turboSpoolRate: 10.5, // MGU-H electric anti-lag!
-    boostThresholdRpm: 0,
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
-    cylinderGains: [1.0, 0.99, 1.01, 0.99, 1.0, 0.99],
     idleRpm: 3400,
     redlineRpm: 15000,
-    maxRpm: 15400,
     tachMax: 16000,
-    inertia: 0.042,
-    engineBraking: 0.95,
-    torqueCurve: [
-      [3400, 260],
-      [6500, 440],
-      [9500, 560],
-      [11500, 610],
-      [13000, 555],
-      [14800, 485],
-      [15400, 350],
-    ],
+    published: { hp: 1000, hpRpm: 12000 },
     sound: {
-      pulseSharpness: 0.82,
-      raspAmount: 0.44,
-      raspFreq: 1950,
-      bodyFreq: 255,
-      screamFreq: 3900,
-      subHarmonic: 0.14,
-      idleJitter: 0.22,
       mechanicalWhine: 0.45, // MGU-K / MGU-H electric hybrid whine
       runnerLenM: [0.38, 0.39, 0.38, 0.39, 0.38, 0.39],
       pipeLenM: 0.95,
@@ -693,8 +430,6 @@ export const INTAKES = {
     name: 'Stock Airbox',
     description: 'Resonated OEM intake with muted induction noise.',
     intakeGain: 0.22,
-    intakeBark: 0.15,
-    torqueMult: 1.0,
     forcedInduction: 'none',
     maxBoostPsi: 0,
   },
@@ -703,8 +438,6 @@ export const INTAKES = {
     name: 'Open Cone CAI',
     description: 'Crisp throttle suction hiss and fuller midrange growl.',
     intakeGain: 0.52,
-    intakeBark: 0.45,
-    torqueMult: 1.01,
     forcedInduction: 'none',
     maxBoostPsi: 0,
   },
@@ -713,8 +446,6 @@ export const INTAKES = {
     name: 'Carbon Plenum + ITBs',
     description: 'Individual Throttle Bodies — explosive induction bark on throttle snap (CSL style).',
     intakeGain: 0.88,
-    intakeBark: 0.95,
-    torqueMult: 1.01,
     forcedInduction: 'none',
     maxBoostPsi: 0,
   },
@@ -723,34 +454,24 @@ export const INTAKES = {
     name: 'Twin-Scroll Turbo + BOV',
     description: 'Audible compressor spool whine (125k RPM shaft), wastegate control, turbine exhaust damping, and BOV flutter.',
     intakeGain: 0.42,
-    intakeBark: 0.35,
-    torqueMult: 1.28,
     forcedInduction: 'turbo',
-    maxBoostPsi: 18,
-    wastegatePsi: 17.5,
-    turbineDamping: 0.42, // real turbine wheel muffles harsh exhaust rasp
+    maxBoostPsi: 8, // for engines that left the factory without a turbo
   },
   f1_turbo: {
     id: 'f1_turbo',
     name: 'F1 MGU-H Single Turbo (36 PSI)',
     description: 'Electrically assisted 125,000 RPM F1 turbocharger with zero lag, 36 PSI boost, and high-pitched MGU-H whine.',
     intakeGain: 0.48,
-    intakeBark: 0.42,
-    torqueMult: 1.45,
     forcedInduction: 'turbo',
     maxBoostPsi: 36,
-    wastegatePsi: 35,
-    turbineDamping: 0.55,
   },
   supercharger: {
     id: 'supercharger',
     name: 'Roots Supercharger',
     description: 'Instant low-end torque with signature RPM-linked supercharger whine under load.',
     intakeGain: 0.48,
-    intakeBark: 0.4,
-    torqueMult: 1.24,
     forcedInduction: 'supercharger',
-    maxBoostPsi: 12,
+    maxBoostPsi: 7,
   },
 };
 
@@ -759,34 +480,16 @@ export const EXHAUST_HEADERS = {
     id: 'cast',
     name: 'Cast Iron Manifold',
     description: 'Heavy, damped exhaust pulses with smooth low-end tone.',
-    raspMult: 0.65,
-    brightness: 0.72,
-    combMix: 0.18,
-    combDelayMs: 6.2,
-    unevenness: 0.12,
-    torqueMult: 0.97,
   },
   equal: {
     id: 'equal',
     name: 'Equal-Length Tubular',
     description: 'Synchronized pulses for a clean, exotic high-RPM scream and reduced rasp.',
-    raspMult: 0.72,
-    brightness: 1.12,
-    combMix: 0.38,
-    combDelayMs: 4.1,
-    unevenness: 0.04,
-    torqueMult: 1.01,
   },
   unequal: {
     id: 'unequal',
     name: 'Unequal-Length / Stepped',
     description: 'Adds aggressive pulse interference, deeper burble, and raw metallic rasp.',
-    raspMult: 1.25,
-    brightness: 1.02,
-    combMix: 0.46,
-    combDelayMs: 7.4,
-    unevenness: 0.34,
-    torqueMult: 1.00,
   },
 };
 
@@ -796,33 +499,21 @@ export const EXHAUST_MIDPIPES = {
     name: 'OEM Catted + Resonator',
     description: 'Refined street tone, suppresses harsh frequencies and decel pops.',
     volumeMult: 0.78,
-    lowpassHz: 2600,
-    raspMult: 0.7,
     popChance: 0.08,
-    popGain: 0.25,
-    torqueMult: 0.98,
   },
   sport_cat: {
     id: 'sport_cat',
     name: 'High-Flow Sport Cat + X-Pipe',
     description: 'Crisper harmonic blending, stronger bite, and subtle overrun burbles.',
     volumeMult: 0.96,
-    lowpassHz: 4400,
-    raspMult: 1.05,
     popChance: 0.42,
-    popGain: 0.58,
-    torqueMult: 1.00,
   },
   catless: {
     id: 'catless',
     name: 'Catless Non-Resonated X-Pipe',
     description: 'Maximum flow, unmuffled upper harmonics, and aggressive overrun crackles.',
     volumeMult: 1.15,
-    lowpassHz: 7200,
-    raspMult: 1.32,
     popChance: 0.85,
-    popGain: 0.95,
-    torqueMult: 1.02,
   },
 };
 
@@ -832,40 +523,24 @@ export const EXHAUST_MUFFLERS = {
     name: 'Stock OEM Muffler',
     description: 'Quiet, deep, civilized exhaust note.',
     volumeMult: 0.72,
-    lowpassHz: 2100,
-    drive: 1.15,
-    metallicRing: 0.15,
-    bassBoost: 1.12,
   },
   sport: {
     id: 'sport',
     name: 'Sport Valved Axle-Back',
     description: 'Rich resonant tone with crisp bark under full throttle.',
     volumeMult: 0.98,
-    lowpassHz: 4200,
-    drive: 1.55,
-    metallicRing: 0.45,
-    bassBoost: 1.18,
   },
   titanium: {
     id: 'titanium',
     name: 'Titanium Race Exhaust',
     description: 'Thin-wall titanium resonance: hollow metallic scream at high RPM.',
     volumeMult: 1.12,
-    lowpassHz: 6600,
-    drive: 1.85,
-    metallicRing: 0.92,
-    bassBoost: 0.96,
   },
   straight: {
     id: 'straight',
     name: 'Straight Pipe (Muffler Delete)',
     description: 'Raw, unfiltered motorsport thunder with explosive decel bangs.',
     volumeMult: 1.28,
-    lowpassHz: 9000,
-    drive: 2.35,
-    metallicRing: 0.65,
-    bassBoost: 1.25,
   },
 };
 
@@ -880,7 +555,6 @@ export const TRANSMISSIONS = {
     finalDrive: 3.62,
     shiftTimeMs: 250,
     gearWhine: 0.06,
-    ignitionCutPop: false,
     autoBlipDefault: true,
   },
   bmw_mdct7: {
@@ -893,7 +567,6 @@ export const TRANSMISSIONS = {
     finalDrive: 3.15,
     shiftTimeMs: 65,
     gearWhine: 0.09,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   porsche_pdk7: {
@@ -906,7 +579,6 @@ export const TRANSMISSIONS = {
     finalDrive: 4.19,
     shiftTimeMs: 55,
     gearWhine: 0.11,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   getrag_v160: {
@@ -919,7 +591,6 @@ export const TRANSMISSIONS = {
     finalDrive: 3.13,
     shiftTimeMs: 265,
     gearWhine: 0.05,
-    ignitionCutPop: false,
     autoBlipDefault: false,
   },
   ford_mt82: {
@@ -932,7 +603,6 @@ export const TRANSMISSIONS = {
     finalDrive: 3.73,
     shiftTimeMs: 270,
     gearWhine: 0.05,
-    ignitionCutPop: false,
     autoBlipDefault: true,
   },
   mazda_5mt: {
@@ -945,7 +615,6 @@ export const TRANSMISSIONS = {
     finalDrive: 4.1,
     shiftTimeMs: 245,
     gearWhine: 0.07,
-    ignitionCutPop: false,
     autoBlipDefault: false,
   },
   ferrari_dct7: {
@@ -958,7 +627,6 @@ export const TRANSMISSIONS = {
     finalDrive: 5.14,
     shiftTimeMs: 50,
     gearWhine: 0.12,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   lexus_asg6: {
@@ -971,7 +639,6 @@ export const TRANSMISSIONS = {
     finalDrive: 3.42,
     shiftTimeMs: 145,
     gearWhine: 0.14,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   dogbox5: {
@@ -984,7 +651,6 @@ export const TRANSMISSIONS = {
     finalDrive: 4.1,
     shiftTimeMs: 90,
     gearWhine: 0.78, // unmistakable race-car straight-cut whine!
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   f1_seq7: {
@@ -997,7 +663,6 @@ export const TRANSMISSIONS = {
     finalDrive: 4.65,
     shiftTimeMs: 18,
     gearWhine: 0.42,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
   f1_seq8: {
@@ -1010,7 +675,6 @@ export const TRANSMISSIONS = {
     finalDrive: 4.35,
     shiftTimeMs: 20,
     gearWhine: 0.38,
-    ignitionCutPop: true,
     autoBlipDefault: true,
   },
 };
@@ -1029,9 +693,9 @@ export const FINAL_DRIVES = [
 ];
 
 export const FLYWHEELS = [
-  { id: 'dual_mass', label: 'Dual-Mass OEM', inertiaMult: 1.25 },
-  { id: 'lightweight', label: 'Lightweight Aluminum', inertiaMult: 0.82 },
-  { id: 'carbon', label: 'Race Carbon Twin-Plate', inertiaMult: 0.62 },
+  { id: 'dual_mass', label: 'Dual-Mass OEM', inertiaMult: 1.15 },
+  { id: 'lightweight', label: 'Lightweight Aluminum', inertiaMult: 0.95 },
+  { id: 'carbon', label: 'Race Carbon Twin-Plate', inertiaMult: 0.8 },
 ];
 
 export const AERO_SETUPS = {
@@ -1080,62 +744,26 @@ export const AERO_SETUPS = {
 export const LISTENER_POSITIONS = {
   engine_bay: {
     id: 'engine_bay',
-    num: 1,
     name: 'Engine Bay',
     shortName: '1. Engine Bay',
     description: 'Under the hood: raw ITB/intake roar, valvetrain mechanicals, and loud turbo/supercharger whine.',
-    exhaustMix: 0.42,
-    intakeMix: 1.75,
-    fiMix: 1.65,
-    mechMix: 1.55,
-    listenerLpHz: 9500,
-    reverbMix: 0.04,
-    reverbDelayMs: 11,
-    gainTrim: 1.05,
   },
   driver_seat: {
     id: 'driver_seat',
-    num: 2,
     name: "Driver's Seat",
     shortName: "2. Driver's Seat",
     description: 'Inside the cabin: warm firewall bass & ITB induction roar, -7 dB muted exterior rasp, and clear transmission whine.',
-    exhaustMix: 0.72,
-    intakeMix: 1.18,
-    fiMix: 0.98,
-    mechMix: 1.38,
-    listenerLpHz: 1450, // real-measured cabin glass/firewall rolloff (-7.1 dB above 1 kHz vs exterior)
-    reverbMix: 0.10,
-    reverbDelayMs: 14,
-    gainTrim: 1.02,
   },
   behind_car: {
     id: 'behind_car',
-    num: 3,
     name: 'Right Behind Exhaust',
     shortName: '3. Behind Car',
     description: 'Tailpipe microphone: maximum exhaust thunder, sharp S54 rasp/titanium scream, and explosive decel pops.',
-    exhaustMix: 1.38,
-    intakeMix: 0.24,
-    fiMix: 0.42,
-    mechMix: 0.28,
-    listenerLpHz: 12000, // open air, full bright exhaust bite
-    reverbMix: 0.08,
-    reverbDelayMs: 18,
-    gainTrim: 1.08,
   },
   far_behind: {
     id: 'far_behind',
-    num: 4,
     name: 'Far Behind (Trackside)',
     shortName: '4. Far Behind',
     description: '15–20 ft behind the car: air-absorbed highs, blended exhaust howl, and open-air trackside reflection.',
-    exhaustMix: 0.96,
-    intakeMix: 0.14,
-    fiMix: 0.28,
-    mechMix: 0.14,
-    listenerLpHz: 3900, // distance air absorption
-    reverbMix: 0.34,
-    reverbDelayMs: 42, // outdoor slapback ambience
-    gainTrim: 0.86,
   },
 };

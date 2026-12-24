@@ -10,36 +10,30 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - Hot-swappable **Intake/Forced Induction** (Stock, Open Cone CAI, Carbon Plenum + ITBs, Twin-Scroll Turbo + BOV, F1 MGU-H Turbo, Roots Supercharger).
   - 3-stage **Exhaust System** (Headers, Midpipe/Cat/X-Pipe, Muffler/Titanium/Straight Pipe) + live **Primary Runner Length (mm)** & **Primary ID (mm)** geometry sliders.
   - Exact factory **Transmissions & Gear Ratios** (Getrag 420G, Porsche 7-Speed PDK, Getrag V160, Ford MT-82-D4, Mazda 5MT, Ferrari 7-Speed DCT, Lexus Aisin 6-Speed ASG, F1 7/8-Speed Seamless, 5-Speed Straight-Cut Dog-Box), Final Drive, and Flywheel Weight.
-  - **Live Dyno Torque & HP Chart**.
-- **Gas Simulation Audio Engine** (default):
+  - **Dyno Torque & HP Chart**, measured from the simulation for every build.
+- **One simulation for the power and the sound**:
   - Each cylinder has a volume, pressure, temperature and gas mass, simulated 96,000 times a second in WebAssembly. Pressure waves run through the headers, X-pipe, cat, muffler and tailpipe and reflect at every joint, and what leaves the tailpipe is the sound.
-  - Firing order, bank layout, header length and diameter, cat, muffler, intake and boost all change the sound because they change the simulation.
-- **Older audio modes** (audio button in the top bar):
-  - Toggle live between **Real Samples (Hybrid)** (6-band CC0 `.wav` loops with On-Throttle/Coast crossfade + custom `.wav` drop-in loader) and **Pure Physics Synth** (custom `AudioWorkletProcessor` with multi-runner waveguide exhaust, asymmetric blowdown impulses, turbo shaft spool/flutter, straight-cut gear whine, and overrun pops).
+  - The same gas pressure pushes the pistons. That torque turns the crank, and goes through the clutch and gearbox to the tyres, so starting, idling, blips, the rev limiter, gear changes and wheelspin are heard because they happen.
+  - Every part, slider and ECU setting changes the simulation, and so both the sound and the measured power curve. Power and torque of the standard cars are within 8% of the figures quoted for the real ones.
+  - A recorded echo of a real exhaust system (from engine-sim) is mixed in.
 - **Four listening positions**: engine bay, driver's seat, right behind the exhaust, and far behind trackside.
 - **Live 4-Stroke Combustion View**:
-  - Real-time Ideal Gas Law air intake, AFR fuel injection, spark timing advance (Auto ECU or Manual), knock/misfire physics, and animated Cylinder #1 cutaway + $P\text{–}\theta$ pressure trace.
+  - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)
 https://protoyuya.github.io/sim/
 
-## Acoustic & WebAssembly Tools
-- **Python FFT Acoustic Analyzer & Loop Slicer** (`tools/analyze_engine.py`):
-  ```bash
-  python3 tools/analyze_engine.py --dir assets/audio --out assets/audio/spectral_profiles.json
-  ```
-- **Gas simulation** (`wasm-engine/gas-sim/`):
-  - `gas_sim.hpp` is the model, adapted from [Firing Order](https://github.com/Meenic/firing-order). `js/audio/gas-sim-spec.js` turns a car and its parts into the model's numbers, so tune the sound there.
-  - Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
-- **Render the sound to a file** without a browser (Node 22 or later):
+## How it fits together
+- `wasm-engine/gas-sim/`: the simulation, adapted from [Firing Order](https://github.com/Meenic/firing-order). `gas_sim.hpp` is the engine and the microphones, `drivetrain.hpp` the clutch, gearbox, tyres and car. Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
+- `js/audio/sim-spec.js`: turns a car and its parts into the simulation's numbers. Tune the cars there. Cam timing, pipe sizes and friction are estimates, fitted to the quoted power and torque.
+- `js/audio/sound-engine.js` runs the simulation on the sound thread (`sim-worklet.js`) and measures each new build in the background (`dyno-worker.js`).
+- `js/physics.js` holds the pedals, the chosen parts, and what the simulation reports back to the page.
+- Render the sound to a file without a browser (Node 22 or later):
   ```bash
   node tools/render_audio.mjs --engine s54 --out s54.wav
-  node tools/render_audio.mjs --engine coyote_v8 --rpm 4000 --throttle 1 --listener driver_seat
+  node tools/render_audio.mjs --engine coyote_v8 --muffler straight --listener driver_seat --echo 0
   ```
-- **Rust / WebAssembly 1D FDTD Gas-Dynamics Exhaust Solver** (`wasm-engine/`):
-  - Source in `wasm-engine/src/lib.rs`, compiled binary in `wasm-engine/pkg/gas_dynamics.wasm` (rebuilt via `python3 wasm-engine/build_wasm.py` or `wasm-pack build`).
-  - Select **`Audio: WASM 1D Gas`** in the top bar to run the 32-cell 1D acoustic wave-equation solver directly inside the Web Audio `AudioWorklet`.
 
 ## Running Locally
 ```bash
@@ -51,9 +45,8 @@ Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 ```bash
 npm test
 ```
-Needs Node 20 or newer and no install. It checks that every car performs the same at 30, 60 and 144 fps, and that the driving keys work while a control has focus.
+Needs Node 20 or newer and no install. It starts and drives every car, compares its power with the real one, and checks the gearbox, the ECU settings and the driving keys. It takes about a minute.
 
 ## Open-Source Asset Credits & Licenses
-- `wasm-engine/gas-sim/gas_sim.hpp`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
-- `assets/audio/loop_0..5.wav`: Racing car engine loops by `domasx2` (OpenGameArt.org, **CC0 1.0 Public Domain**).
-- `assets/audio/sr_engine0/1/3/7.wav`: Engine audio loops from [Stunt Rally](https://github.com/stuntrally/stuntrally) (**GPLv3**).
+- `wasm-engine/gas-sim/`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
+- `assets/audio/exhaust-echo.wav`: from `minimal_muffling_01.wav` in [engine-sim](https://github.com/ange-yaghi/engine-sim) by Ange Yaghi, trimmed and resampled (**MIT License**, see `assets/audio/LICENSE.engine-sim`).
