@@ -37,9 +37,9 @@ const TUNING = {
   s54: { ...ROAD, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
     breath: 1.09, runner: 0.37, ivo: 338, evc: 382, ivc: 612, heat: 1.07, friction: 0.82, camPhase: 34 },
   s65_v8: { ...ROAD, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
-    breath: 1.12, runner: 0.24, ivo: 341, evc: 380, ivc: 598, camPhase: 30 },
+    breath: 1.03, runner: 0.24, ivo: 340, evc: 381, ivc: 583, heat: 1.01, friction: 0.81, camPhase: 36 },
   gt3_flat6: { ...ROAD, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
-    breath: 1.41, runner: 0.38, ivo: 330, evc: 387, ivc: 597, heat: 1.04, friction: 0.75, camPhase: 27 },
+    breath: 1.42, runner: 0.38, ivo: 324, evc: 391, ivc: 603, heat: 1.04, friction: 0.75, camPhase: 26 },
   jz2_gte: { ...ROAD, inertia: 0.21, banks: [0], evo: 128, pipeMm: 89, steep: 1.0,
     breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
   coyote_v8: { ...ROAD, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
@@ -51,7 +51,7 @@ const TUNING = {
   ferrari_f136: { ...ROAD, fuelCooling: 0.08, driven: 0.82, inertia: 0.24, banks: EVEN_BANKS, pipeMm: 64, steep: 1.15,
     breath: 1.22, runner: 0.32, ivo: 342, evc: 379, ivc: 602, heat: 1.01, friction: 0.75, camPhase: 26 },
   lexus_lfa_v10: { ...ROAD, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
-    breath: 1.21, runner: 0.24, ivo: 327, evc: 390, ivc: 598, heat: 1.02, friction: 1.04, camPhase: 14 },
+    breath: 1.28, runner: 0.27, ivo: 323, evc: 393, ivc: 585, heat: 0.99, friction: 0.84, camPhase: 33 },
   f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35,
     breath: 1.41, runner: 0.14, ivo: 318, evc: 400, ivc: 602, heat: 1.08, friction: 1.68 },
   f1_v10_2004: { ...F1, banks: EVEN_BANKS, steep: 1.4,
@@ -113,9 +113,9 @@ function mufflerSections(id, pipe, { litres, turns }) {
   // S54's muffler take away 5 dB(A) at low revs and 18 at the redline.
   const wide = Math.sqrt((4 * 0.13 * litres) / 1000 / Math.PI / total);
   return [
-    chamber(total * 0.42, wide, 0.09, 0.05, 1.7),
+    chamber(total * 0.42, wide, 0.09, 0.05, 1.35),
     open(0.2, pipe * 0.95),
-    chamber(total * 0.58, wide, 0.06, 0.12, 1.7),
+    chamber(total * 0.58, wide, 0.06, 0.12, 1.35),
   ];
 }
 

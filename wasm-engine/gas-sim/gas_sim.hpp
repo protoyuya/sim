@@ -21,19 +21,22 @@
 
 namespace gas {
 
+constexpr double TEXH = 850;                // K, the exhaust gas that the pipes' volume flow is counted at
+
 // One-dimensional pressure waves running in both directions.
 struct Pipe {
     Delay fwd, bwd;                 // fwd runs away from the engine, bwd runs back
     OnePole lossF, lossB;           // wall friction eats the high frequencies
     double D = 10;                  // travel time in samples
     double Z = 1, Y = 1;            // impedance, admittance
+    double c0 = 1, Y0 = 1, speed = 1;                             // as built, and the speed of sound now against c0
     double g = 1;                   // broadband loss of the waves. The steady stream passes in full, or gas would vanish
     OnePole streamF, streamB;
     double steep = 0, shF = 0;      // wave steepening (loud peaks travel faster)
     double outF = 0, outB = 0;      // what arrives at the far end / the engine end
 
     void init(double len, double area, double c, double rho, double lossHz, double gain, double steepness) {
-        Z = rho * c / area; Y = 1 / Z;
+        Z = rho * c / area; Y = Y0 = 1 / Z; c0 = c;
         D = std::max(3.0, len / c * SR);
         fwd.init(D * 1.5 + 8); bwd.init(D * 1.5 + 8);
         lossF.set(lossHz); lossB.set(lossHz);
@@ -57,6 +60,7 @@ struct Pipe {
         outB = lossB.lp(x);
         return x;
     }
+    void warm(double kelvin) { speed = std::sqrt(GAM * RGAS * kelvin) / c0; Y = Y0 * speed; Z = 1 / Y; }
     void send(double inF, double inB) { fwd.write(inF); bwd.write(inB); }
 };
 
@@ -73,14 +77,35 @@ struct PipeSpec {
     double drag = 0;                              // pressure lost on the way in, in times rho/2 v^2 of the narrower pipe
 };
 
+// The gas in one section of the exhaust cools against the wall, and the wall warms up and gives its heat to the
+// air outside. Cooler gas carries sound more slowly, and takes up less room.
+struct HeatLoss {
+    double area = 0, dia = 0.05, gas = 700, wall = 500;           // m2, m, K, K
+    bool   brick = false;                                         // a converter's channels take on the gas's heat at once
+    void init(double len, double d, bool isBrick) { area = PI * d * len; dia = d; brick = isBrick; }
+    // flow in kg/s, wind in m/s. Returns the temperature of the gas that leaves.
+    double step(double in, double flow, double wind, double seconds) {
+        flow = std::max(flow, 1e-4);
+        const double reynolds = 4 * flow / (PI * dia * 4e-5);
+        // Dittus and Boelter's formula for a hot pipe, doubled because the flow comes in pulses
+        const double h = std::max(15.0, 2 * 0.023 * std::pow(reynolds, 0.8) * 0.86 * 0.06 / dia) * (brick ? 20 : 1);
+        const double left = std::exp(-h * area / (flow * 1150)), out = wall + (in - wall) * left;
+        const double w2 = wall * wall, outside = (12 + 6 * std::pow(wind, 0.6)) * (wall - 295) + 0.7 * 5.67e-8 * (w2 * w2 - 7.6e9);
+        const double warmed = flow * 1150 * (in - out) - outside * area;
+        wall = clampd(wall + warmed / (area * 5600 * (brick ? 2 : 1)) * seconds, 290, 1300);          // 1.5 mm of steel
+        gas = 0.5 * (in + out);
+        return out;
+    }
+};
+
 // The closed pocket between a pipe that reaches into a chamber and the end wall of that chamber.
 struct Pocket {
     Delay   path;
     OnePole wall;
-    double  D = 0, Y = 0, out = 0;                 // Y = 0: there is none
+    double  D = 0, Y = 0, Y0 = 0, out = 0;                 // Y = 0: there is none
     void init(double len, double area, double c, double rho) {
         if (len <= 0) return;
-        Y = area / (rho * c); D = std::max(2.0, 2 * len / c * SR);
+        Y = Y0 = area / (rho * c); D = std::max(2.0, 2 * len / c * SR);
         path.init(D * 1.5 + 8); wall.set(6000);
     }
     void arrive(double speed) { if (Y > 0) out = 0.97 * wall.lp(path.read(std::max(1.0, D / speed))); }
@@ -93,7 +118,8 @@ struct Duct {
     Section kind = Section::Open;
     Pocket  in, out;
     OnePole soakF, soakB;
-    double  drag = 0, resist = 0;                  // pressure lost at the entry: drag * U^2 + resist * U
+    double  drag = 0, drag0 = 0, resist = 0;       // pressure lost at the entry: drag * U^2 + resist * U
+    HeatLoss heat;
 
     void init(const PipeSpec& s, double len, double before, double c, double rho, double steepness) {
         const double area = PI * s.dia * s.dia / 4;
@@ -104,11 +130,19 @@ struct Duct {
         if (kind == Section::Packed)  { soakF.set(s.lossHz); soakB.set(s.lossHz); }
         // Friction in 600 square channels per square inch, of which three quarters are open
         if (kind == Section::Catalyst) resist = 28.4 * 4e-5 * len / (0.9e-3 * 0.9e-3 * 0.75 * area);
+        heat.init(len, s.dia, kind == Section::Catalyst);
         const double narrow = std::min(area, before);
-        drag = s.drag * rho / 2 / (narrow * narrow);
+        drag = drag0 = s.drag * rho / 2 / (narrow * narrow);
+    }
+    // Hot gas is thin and fast, so it loses more pressure in the same bends.
+    void warm(double kelvin) {
+        pipe.warm(kelvin);
+        in.Y = in.Y0 * pipe.speed; out.Y = out.Y0 * pipe.speed;
+        drag = drag0 * kelvin / TEXH;
     }
     // bypass: how far a valve lets the gas bypass the packing
-    void arrive(double speed, double bypass) {
+    void arrive(double bypass) {
+        const double speed = pipe.speed;
         const double f = pipe.passF(speed), b = pipe.passB(speed);
         if (kind == Section::Packed) {             // the shortest waves beam straight down the tube
             const double past = 0.05 + 0.6 * bypass;
@@ -267,10 +301,10 @@ public:
         thetaDeg += dTheta * (180 / PI);
         if (thetaDeg >= cycle) thetaDeg -= cycle;
 
-        const double gasSpeed = 0.86 + 0.18 * heat;
-        for (auto& h : headers) { h.pipe.arrive(gasSpeed); h.U = 0; }
+        if (--coolIn <= 0) { coolIn = 96; coolExhaust(96 * DT); }
+        for (auto& h : headers) { h.pipe.arrive(h.pipe.speed); h.U = 0; }
         flap += ((spec.valveRpm > 0 && rpm() > spec.valveRpm ? 1 : 0) - flap) * DT * 8;
-        for (auto& b : banks) for (auto& d : b.ducts) d.arrive(gasSpeed, flap);
+        for (auto& b : banks) for (auto& d : b.ducts) d.arrive(flap);
 
         double torque = 0, knock = 0, runnerFlow = 0;
         for (auto& c : cyls) stepCylinder(c, dTheta, torque, knock, runnerFlow);
@@ -303,7 +337,13 @@ private:
         double lastPh = 0;
         Pipe   runner;
     };
-    struct Header { Pipe pipe; double U = 0, Ulast = 0; };
+    struct Header {
+        Pipe pipe;
+        HeatLoss heat;
+        double U = 0, Ulast = 0;
+        double mass = 0, energy = 0;                       // gas that came in since the last coolExhaust(): kg, kg K
+        double flow = 0.005, energyFlow = 4, hot = 800;    // the same per second, averaged; its temperature
+    };
     struct Bank {
         std::vector<Duct> ducts;
         std::vector<int>  heads;
@@ -332,6 +372,7 @@ private:
     double retard = 0, camShift = 0, airMg = 0, shownAdvance = 0, knocking = 0, misfiring = 0;
     int    traceBin = -1;
     double fuelCut = 0, flap = 0;
+    int    coolIn = 0;
     bool   ignition = false, limiting = false, holding = false;
     bool   overrun = false, spark = false, muteExtras = false;
     double bovPhase = 0, bovT = 0, bovAmp = 0;
@@ -382,6 +423,7 @@ private:
             if (h >= static_cast<int>(headers.size())) {
                 headers.resize(h + 1);
                 headers[h].pipe.init(c.s.headerLen * (1 + 0.004 * rng.bi()), Sh, cEx * 1.06, rhoEx, 14000, 0.985, spec.steep);
+                headers[h].heat.init(c.s.headerLen, spec.headerDia, false);
                 banks[c.s.bank].heads.push_back(h);
             }
             c.header = h;
@@ -420,6 +462,32 @@ private:
 
         car.idle = spec.idle * 2 * PI / 60; car.red = spec.redline * 2 * PI / 60;
         car.inertia = spec.inertia; car.peakTorque = peakTorque;
+    }
+
+    // ---- how hot the exhaust is ------------------------------------------------
+    void coolExhaust(double seconds) {
+        // On the dyno the pipes have had time to reach their final temperature.
+        const double k = 1 - std::exp(-seconds / 0.12);
+        const auto cool = [&](HeatLoss& h, double in, double flow) {
+            if (!holding) return h.step(in, flow, car.vel, seconds);
+            for (int i = 0; i < 19; ++i) h.step(in, flow, 10, 20 * seconds);
+            return h.step(in, flow, 10, 20 * seconds);
+        };
+        for (auto& b : banks) {
+            double flow = 0, energy = 0;
+            for (int i : b.heads) {
+                Header& h = headers[i];
+                h.flow += k * (h.mass / seconds - h.flow);
+                h.energyFlow += k * (h.energy / seconds - h.energyFlow);
+                if (h.flow > 1e-5) h.hot = clampd(h.energyFlow / h.flow, 300, 1700);
+                h.mass = h.energy = 0;
+                const double out = cool(h.heat, h.hot, h.flow), share = std::max(1e-5, h.flow);
+                h.pipe.warm(h.heat.gas);
+                flow += share; energy += share * out;
+            }
+            double T = energy / flow;
+            for (auto& d : b.ducts) { T = cool(d.heat, T, flow); d.warm(d.heat.gas); }
+        }
     }
 
     // ---- geometry ------------------------------------------------------------
@@ -607,8 +675,9 @@ private:
         if (A <= 1e-9) { c.Ux = 0; return; }
         double Up;
         const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-        const double md = valveFlow(c.P, c.T, c.V, Pp, 850, h.pipe.Z, A, Up, PATM);
-        moveMass(c, md, 850, 0);
+        const double md = valveFlow(c.P, c.T, c.V, Pp, TEXH, h.pipe.Z, A, Up, PATM);
+        h.mass += md * DT; h.energy += md * DT * (md > 0 ? c.T : h.hot);
+        moveMass(c, md, TEXH, 0);
         Up *= (1 + 0.04 * spec.exNoise * rng.bi());                      // turbulent jet at the valve
         c.Ux = Up; h.U += Up;
         exFlow += std::max(0.0, md) * DT * 6;
@@ -713,7 +782,8 @@ private:
             double rad = p.outF - low + 0.12 * b.rumble.hp(low);
             const double flow = std::fabs(p.outF - back);
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
-            const double speed = (p.outF - back) * p.Y / b.tipArea;      // of the gas, m/s. Its hiss grows steeply with it
+            // Speed of the gas, m/s. Its hiss grows steeply with it
+            const double speed = (p.outF - back) * p.Y / b.tipArea * b.ducts[np - 1].heat.gas / TEXH;
             rad += nz * flow * 0.022 * spec.exNoise * std::min(2.0, speed * speed / (150.0 * 150.0));
             p.send(b.fIn, back);
             rad = b.air.lp(rad);

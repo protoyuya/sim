@@ -96,7 +96,7 @@ export const ENGINES = {
     published: { hp: 502, hpRpm: 8400, nm: 470, nmRpm: 6100 },
     sound: {
       mechanicalWhine: 0.24,
-      runnerLenM: [0.58, 0.58],
+      runnerLenM: [0.46, 0.46],
       primaryDiaMm: 48.0,
       pipeLenM: 1.25,
       defaultIntake: 'stock',
@@ -376,7 +376,7 @@ export const ENGINES = {
     published: { hp: 750, hpRpm: 18000 },
     sound: {
       mechanicalWhine: 0.34,
-      runnerLenM: [0.35, 0.35, 0.36, 0.35, 0.36, 0.35],
+      runnerLenM: [0.42, 0.42],
       pipeLenM: 1.1,
       defaultIntake: 'itb',
       defaultHeaders: 'equal',
