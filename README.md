@@ -20,6 +20,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - The same gas pressure pushes the pistons. That torque turns the crank, and goes through the clutch and gearbox to the tyres, so starting, idling, blips, the rev limiter, gear changes and wheelspin are heard because they happen.
   - Every part, slider and ECU setting changes the simulation, and so both the sound and the measured power curve. Power and torque of the standard cars are within 8% of the figures quoted for the real ones.
   - A recorded echo of a real exhaust system (from engine-sim) is mixed in.
+  - Loudness is real as well: a straight pipe, an open airbox or full throttle is louder than stock or idle. Half of the difference is taken out so that speakers can play it.
 - **Seven listening positions**: engine bay, driver's seat, right behind the exhaust, far behind trackside, and standing 3 m behind, beside or in front of the car.
 - **Live 4-Stroke Combustion View**:
   - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.

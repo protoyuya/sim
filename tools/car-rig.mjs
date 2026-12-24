@@ -1,10 +1,12 @@
 // Drives a car without a browser, for tools and tests: it does what js/audio/sound-engine.js does, in one thread.
 import { readFileSync } from 'node:fs';
-import { DrivetrainPhysics } from '../js/physics.js';
+import { DrivetrainPhysics, stockCar } from '../js/physics.js';
 import { SimCore, RATE, BLOCK } from '../js/audio/sim-core.js';
 import { buildSimSpec } from '../js/audio/sim-spec.js';
 
 const module = new WebAssembly.Module(readFileSync(new URL('../wasm-engine/pkg/gas_sim.wasm', import.meta.url)));
+
+const loudness = new Map(); // by engine
 
 export class CarRig {
   constructor(engineId, parts = {}, fps = 60) {
@@ -23,8 +25,9 @@ export class CarRig {
   // Fits the parts now in physics.config.
   fit(keep) {
     const spec = buildSimSpec(this.physics);
-    const { levels } = this.core.dyno(spec, this.physics.engine.redlineRpm * 0.55, 0.2);
-    this.core.load(spec, levels, keep);
+    const { id, redlineRpm } = this.physics.engine;
+    if (!loudness.has(id)) loudness.set(id, this.core.loudness(buildSimSpec(stockCar(id)), redlineRpm));
+    this.core.load(spec, loudness.get(id), keep);
   }
 
   torqueAt(rpm) {

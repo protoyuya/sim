@@ -19,6 +19,8 @@ export const CONTROLS = [
 ];
 export const MICS = { behind_car: 0, engine_bay: 1, driver_seat: 2, far_behind: 3, standing_behind: 4, beside: 5, in_front: 6 };
 
+const TYPICAL_LEVEL = 1 / 500; // of the exhaust of a stock road car, as dyno() returns it
+
 export class SimCore {
   constructor(module) {
     this.wasm = new WebAssembly.Instance(module, NO_FILES).exports;
@@ -51,6 +53,15 @@ export class SimCore {
     const nm = this.wasm.dyno(rpm, seconds);
     const [mapBar, airMg] = this._doubles(this.wasm.telemetry_ptr(), 2);
     return { rpm, nm, mapBar, airMg, levels: Array.from(this._doubles(this.wasm.levels_ptr(), 3)) };
+  }
+
+  // How much to turn up a car, from its stock version at full throttle: [exhaust, intake, engine noise].
+  // Other parts are then as much louder or quieter as they really are. Of the difference between cars, 30% is left.
+  loudness(stockSpec, redlineRpm) {
+    const measured = [0.45, 0.65, 0.85].map((share) => this.dyno(stockSpec, redlineRpm * share, 0.2).levels);
+    const [exhaust, , engine] = [0, 1, 2].map((i) => 1 / Math.sqrt(measured.reduce((sum, l) => sum + l[i] ** -2, 0) / measured.length));
+    const gas = exhaust ** 0.7 * TYPICAL_LEVEL ** 0.3;
+    return [gas, gas, engine];
   }
 
   shift(gear) {

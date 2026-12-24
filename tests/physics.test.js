@@ -191,6 +191,23 @@ test('a stronger muffler makes the exhaust quieter', () => {
   assert.ok(stock < sport && sport < titanium && titanium < straight);
 });
 
+test('louder parts are heard as louder, and full throttle is much louder than idle', () => {
+  const loudness = (parts, throttle) => {
+    const rig = new CarRig('s54', parts);
+    rig.run(3);
+    rig.physics.requestShift(3);
+    rig.run(throttle ? 5 : 1, () => { rig.physics.throttle = throttle; });
+    rig.sound = [];
+    rig.run(1);
+    const samples = rig.sound.flatMap((block) => [...block]);
+    // The ear hears little of the lowest notes, so compare the steps between samples.
+    return Math.sqrt(samples.slice(2).reduce((sum, x, i) => sum + (x - samples[i]) ** 2, 0) / samples.length);
+  };
+  const stock = loudness({}, 1);
+  assert.ok(loudness({ mufflerId: 'straight' }, 1) > stock * 1.2);
+  assert.ok(stock > loudness({}, 0) * 5);
+});
+
 test('every car starts with its factory parts', () => {
   for (const id of Object.keys(ENGINES)) {
     const { config } = new CarRig(id).physics;
