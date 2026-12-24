@@ -27,7 +27,8 @@ struct Pipe {
     OnePole lossF, lossB;           // wall friction eats the high frequencies
     double D = 10;                  // travel time in samples
     double Z = 1, Y = 1;            // impedance, admittance
-    double g = 1;                   // broadband loss
+    double g = 1;                   // broadband loss of the waves. The steady stream passes in full, or gas would vanish
+    OnePole streamF, streamB;
     double steep = 0, shF = 0;      // wave steepening (loud peaks travel faster)
     double outF = 0, outB = 0;      // what arrives at the far end / the engine end
 
@@ -36,38 +37,109 @@ struct Pipe {
         D = std::max(3.0, len / c * SR);
         fwd.init(D * 1.5 + 8); bwd.init(D * 1.5 + 8);
         lossF.set(lossHz); lossB.set(lossHz);
+        streamF.set(15); streamB.set(15);
         g = gain; steep = steepness;
     }
-    void arrive(double speed) {     // speed: relative speed of sound (hot gas is faster)
-        double d = D / speed;
+    void arrive(double speed) { passF(speed); passB(speed); }
+    // Both return the wave before the walls have dulled it. speed: relative speed of sound (hot gas is faster)
+    double passF(double speed) {
         // Finite-amplitude waves: crests catch up with troughs and form shock fronts.
         double k = clampd(outF * 8.9e-6 * steep, -0.14, 0.14);
         shF += 0.25 * (k - shF);
-        outF = lossF.lp(fwd.read(std::max(1.0, d * (1 - shF)))) * g;
-        outB = lossB.lp(bwd.read(std::max(1.0, d))) * g;
+        double x = fwd.read(std::max(1.0, D / speed * (1 - shF)));
+        x = x * g + streamF.lp(x) * (1 - g);
+        outF = lossF.lp(x);
+        return x;
+    }
+    double passB(double speed) {
+        double x = bwd.read(std::max(1.0, D / speed));
+        x = x * g + streamB.lp(x) * (1 - g);
+        outB = lossB.lp(x);
+        return x;
     }
     void send(double inF, double inB) { fwd.write(inF); bwd.write(inB); }
 };
 
+// What a section of the exhaust is made of.
+//   Open     a plain pipe
+//   Catalyst a brick of narrow channels, which holds back the flow
+//   Packed   a perforated tube wrapped in fibres, which soak up the highs
+//   Chamber  an empty box. The pipes reach into it, and the closed pockets around them cancel some notes
+enum class Section { Open = 0, Catalyst, Packed, Chamber };
+struct PipeSpec {
+    double len, dia, lossHz, gain;                // metres, metres, Hz, 0..1
+    Section kind = Section::Open;
+    double pocketIn = 0, pocketOut = 0;           // metres that the pipes reach into a chamber
+    double drag = 0;                              // pressure lost on the way in, in times rho/2 v^2 of the narrower pipe
+};
+
+// The closed pocket between a pipe that reaches into a chamber and the end wall of that chamber.
+struct Pocket {
+    Delay   path;
+    OnePole wall;
+    double  D = 0, Y = 0, out = 0;                 // Y = 0: there is none
+    void init(double len, double area, double c, double rho) {
+        if (len <= 0) return;
+        Y = area / (rho * c); D = std::max(2.0, 2 * len / c * SR);
+        path.init(D * 1.5 + 8); wall.set(6000);
+    }
+    void arrive(double speed) { if (Y > 0) out = 0.97 * wall.lp(path.read(std::max(1.0, D / speed))); }
+    void send(double in)      { if (Y > 0) path.write(in); }
+};
+
+// One section of the exhaust, and what happens where the gas enters it.
+struct Duct {
+    Pipe    pipe;
+    Section kind = Section::Open;
+    Pocket  in, out;
+    OnePole soakF, soakB;
+    double  drag = 0, resist = 0;                  // pressure lost at the entry: drag * U^2 + resist * U
+
+    void init(const PipeSpec& s, double len, double before, double c, double rho, double steepness) {
+        const double area = PI * s.dia * s.dia / 4;
+        kind = s.kind;
+        const double open = kind == Section::Chamber ? std::max(0.02, len - s.pocketIn - s.pocketOut) : len;
+        pipe.init(open, area, c, rho, s.lossHz, s.gain, kind == Section::Open ? steepness : 0);
+        if (kind == Section::Chamber) { in.init(s.pocketIn, area, c, rho); out.init(s.pocketOut, area, c, rho); }
+        if (kind == Section::Packed)  { soakF.set(s.lossHz); soakB.set(s.lossHz); }
+        // Friction in 600 square channels per square inch, of which three quarters are open
+        if (kind == Section::Catalyst) resist = 28.4 * 4e-5 * len / (0.9e-3 * 0.9e-3 * 0.75 * area);
+        const double narrow = std::min(area, before);
+        drag = s.drag * rho / 2 / (narrow * narrow);
+    }
+    // bypass: how far a valve lets the gas bypass the packing
+    void arrive(double speed, double bypass) {
+        const double f = pipe.passF(speed), b = pipe.passB(speed);
+        if (kind == Section::Packed) {             // the shortest waves beam straight down the tube
+            const double past = 0.05 + 0.6 * bypass;
+            pipe.outF = soakF.lp(pipe.outF) * (1 - past) + f * past;
+            pipe.outB = soakB.lp(pipe.outB) * (1 - past) + b * past;
+        }
+        in.arrive(speed); out.arrive(speed);
+    }
+};
+
 // Gas flow through a valve between a volume (cylinder) and the end of a pipe.
 // Solved implicitly, so it stays stable no matter how far the valve is open.
-// Returns mass flow out of the volume in kg/s; Upipe is the flow entering the pipe.
-inline double valveFlow(double Pc, double Tc, double V, double Pp, double Tp, double Z, double A, double& Upipe) {
+// Returns mass flow out of the volume in kg/s; Upipe is the flow entering the pipe. With Pref, that is the volume
+// the gas has at this pressure, so that a long pipe carries away exactly the mass that came in.
+inline double valveFlow(double Pc, double Tc, double V, double Pp, double Tp, double Z, double A, double& Upipe, double Pref = 0) {
     if (Pp < 0.1 * PATM) Pp = 0.1 * PATM;
     const double d    = Pc - Pp;
     const bool   out  = d >= 0;
     const double Pu   = out ? Pc : Pp, Pd = out ? Pp : Pc, Tu = out ? Tc : Tp;
     const double rho  = Pu / (RGAS * Tu);
     // Volume change on the way through: the gas expands, and takes on the pipe's temperature.
-    const double rat  = std::min(6.0, Pu / Pd) * (out ? Tp / Tc : 1.0);
+    const double rat  = std::min(6.0, Pu / (Pref > 0 ? Pref : Pd)) * (out ? Tp / Tc : 1.0);
     const double comp = GAM * Pc * DT / V;
     const double Zt   = out ? Z * rat + comp : Z + comp * rat;
     const double k    = 2 * A * A / rho;
     double U = 0.5 * (-k * Zt + std::sqrt(k * k * Zt * Zt + 4 * k * std::fabs(d)));
     U = std::min(U, 0.67 * A * std::sqrt(RGAS * Tu));               // choked at sonic speed
     if (!out) {                                                     // density at the actual port pressure
-        Upipe = -U;
-        return -U * std::max(0.1 * PATM, Pp - Z * U) / (RGAS * Tp);
+        const double P = std::max(0.1 * PATM, Pp - Z * U);
+        Upipe = Pref > 0 ? -U * P / Pref : -U;
+        return -U * P / (RGAS * Tp);
     }
     Upipe = U * rat;
     return U * rho;
@@ -80,7 +152,6 @@ inline double valveFlow(double Pc, double Tc, double V, double Pp, double Tp, do
 enum class Blown { None, Turbo, Roots };
 
 struct CylSpec  { double fireDeg; int bank; double headerLen; int header; }; // header -1 = its own
-struct PipeSpec { double len, dia, lossHz, gain; };                          // metres, metres, Hz, 0..1
 
 struct EngineSpec {
     bool   rotary = false;
@@ -99,6 +170,7 @@ struct EngineSpec {
 
     double headerDia = 0.042;
     std::vector<PipeSpec> exhaust;               // per bank, collector to tip
+    double valveRpm = 0;                         // a flap in the muffler opens here; 0 = none
     int    crossAfter = -1;                      // X-pipe after this exhaust section
     double crossMix = 0;
     double steep = 1.0;                          // exhaust rasp
@@ -197,7 +269,8 @@ public:
 
         const double gasSpeed = 0.86 + 0.18 * heat;
         for (auto& h : headers) { h.pipe.arrive(gasSpeed); h.U = 0; }
-        for (auto& b : banks) for (auto& p : b.pipes) p.arrive(gasSpeed);
+        flap += ((spec.valveRpm > 0 && rpm() > spec.valveRpm ? 1 : 0) - flap) * DT * 8;
+        for (auto& b : banks) for (auto& d : b.ducts) d.arrive(gasSpeed, flap);
 
         double torque = 0, knock = 0, runnerFlow = 0;
         for (auto& c : cyls) stepCylinder(c, dTheta, torque, knock, runnerFlow);
@@ -232,11 +305,11 @@ private:
     };
     struct Header { Pipe pipe; double U = 0, Ulast = 0; };
     struct Bank {
-        std::vector<Pipe> pipes;
+        std::vector<Duct> ducts;
         std::vector<int>  heads;
-        OnePole tip, rumble, n1, n2, air;
+        OnePole tip, stream, rumble, n1, n2, air;
         double fuel = 0, popEnv = 0, popTail = 0, popAmp = 0, popRise = 0, popTau = 0.002, panL = 0.7, panR = 0.7;
-        double pj = 0, fIn = 0;
+        double tipArea = 1, pj = 0, pn = 0, fIn = 0;
     };
 
     EngineSpec spec;
@@ -258,7 +331,7 @@ private:
     double heat = 0.4, peakTorque = 100, torqueNow = 0, showT = 0, lastThr = 0;
     double retard = 0, camShift = 0, airMg = 0, shownAdvance = 0, knocking = 0, misfiring = 0;
     int    traceBin = -1;
-    double fuelCut = 0;
+    double fuelCut = 0, flap = 0;
     bool   ignition = false, limiting = false, holding = false;
     bool   overrun = false, spark = false, muteExtras = false;
     double bovPhase = 0, bovT = 0, bovAmp = 0;
@@ -315,15 +388,17 @@ private:
         }
         for (int b = 0; b < nb; ++b) {
             Bank& bk = banks[b];
+            double before = 1;                                           // area of the section before
             for (auto& p : spec.exhaust) {
-                bk.pipes.emplace_back();
+                bk.ducts.emplace_back();
                 // small left/right length differences keep the two tips from sounding cloned
-                bk.pipes.back().init(p.len * (1 + 0.035 * b / nb), PI * p.dia * p.dia / 4,
-                                     cEx * 0.95, rhoEx, p.lossHz, p.gain, spec.steep);
+                bk.ducts.back().init(p, p.len * (1 + 0.035 * b / nb), before, cEx * 0.95, rhoEx, spec.steep);
+                before = PI * p.dia * p.dia / 4;
             }
             const double rTip = spec.exhaust.back().dia / 2;
+            bk.tipArea = PI * rTip * rTip;
             bk.tip.set(clampd(0.18 * cEx / rTip, 800, 9000));
-            bk.rumble.set(70); bk.n1.set(3200); bk.n2.set(260); bk.air.set(spec.airHz);
+            bk.stream.set(15); bk.rumble.set(70); bk.n1.set(3200); bk.n2.set(260); bk.air.set(spec.airHz);
             const double pan = nb == 1 ? 0 : (2.0 * b / (nb - 1) - 1) * 0.55;
             bk.panL = std::cos((pan + 1) * PI / 4); bk.panR = std::sin((pan + 1) * PI / 4);
         }
@@ -532,7 +607,7 @@ private:
         if (A <= 1e-9) { c.Ux = 0; return; }
         double Up;
         const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-        const double md = valveFlow(c.P, c.T, c.V, Pp, 850, h.pipe.Z, A, Up);
+        const double md = valveFlow(c.P, c.T, c.V, Pp, 850, h.pipe.Z, A, Up, PATM);
         moveMass(c, md, 850, 0);
         Up *= (1 + 0.04 * spec.exNoise * rng.bi());                      // turbulent jet at the valve
         c.Ux = Up; h.U += Up;
@@ -595,7 +670,7 @@ private:
         exL = exR = 0;
         exFlow -= exFlow * DT * 6;
         for (auto& b : banks) {                                            // headers meet at the collector
-            Pipe& p0 = b.pipes[0];
+            Pipe& p0 = b.ducts[0].pipe;
             double num = p0.Y * p0.outB, den = p0.Y;
             for (int h : b.heads) { num += headers[h].pipe.Y * headers[h].pipe.outF; den += headers[h].pipe.Y; }
             b.pj = (2 * num + afterfire(b)) / den;
@@ -606,33 +681,40 @@ private:
             }
             b.fIn = b.pj - p0.outB;
         }
-        const size_t np = banks[0].pipes.size();
+        const size_t np = banks[0].ducts.size();
         for (size_t k = 0; k + 1 < np; ++k) {                              // joints, and the X-pipe
             double avg = 0;
             for (auto& b : banks) {
-                Pipe &p = b.pipes[k], &q = b.pipes[k + 1];
-                b.pj = 2 * (p.Y * p.outF + q.Y * q.outB) / (p.Y + q.Y);
+                Duct &p = b.ducts[k], &q = b.ducts[k + 1];
+                // Each side is a pipe, or a pipe and the pocket around it, which act as one.
+                const double Yp = p.pipe.Y + p.out.Y, Yq = q.pipe.Y + q.in.Y;
+                const double from = (p.pipe.Y * p.pipe.outF + p.out.Y * p.out.out) / Yp;
+                const double to   = (q.pipe.Y * q.pipe.outB + q.in.Y * q.in.out) / Yq;
+                const double push = 2 * (from - to), S = 1 / Yp + 1 / Yq + p.resist / 2 + q.resist / 2;
+                const double U = 2 * push / (S + std::sqrt(S * S + 4 * q.drag * std::fabs(push)));
+                b.pj = 2 * from - U / Yp; b.pn = 2 * to + U / Yq;
                 avg += b.pj;
             }
             avg /= static_cast<double>(banks.size());
             const double mix = static_cast<int>(k) == spec.crossAfter ? spec.crossMix : 0;
             for (auto& b : banks) {
-                Pipe &p = b.pipes[k], &q = b.pipes[k + 1];
-                const double pj = b.pj + mix * (avg - b.pj);
-                p.send(b.fIn, pj - p.outF);
-                b.fIn = pj - q.outB;
+                Duct &p = b.ducts[k], &q = b.ducts[k + 1];
+                const double shift = mix * (avg - b.pj), left = b.pj + shift, right = b.pn + shift;
+                p.pipe.send(b.fIn, left - p.pipe.outF); p.out.send(left - p.out.out);
+                b.fIn = right - q.pipe.outB;            q.in.send(right - q.in.out);
             }
         }
         // The faster the gas streams out, the less of each wave the open end sends back.
         const double mouth = 0.88 - 0.30 * heat;
         for (auto& b : banks) {                                            // the tailpipe tip
-            Pipe& p = b.pipes[np - 1];
-            const double low = b.tip.lp(p.outF), back = -low * mouth;
+            Pipe& p = b.ducts[np - 1].pipe;
+            const double low = b.tip.lp(p.outF), back = -low * mouth - b.stream.lp(low) * (1 - mouth);
             // A pipe end radiates the change in flow, so the lowest notes mostly stay inside.
             double rad = p.outF - low + 0.12 * b.rumble.hp(low);
             const double flow = std::fabs(p.outF - back);
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
-            rad += nz * flow * 0.022 * spec.exNoise;
+            const double speed = (p.outF - back) * p.Y / b.tipArea;      // of the gas, m/s. Its hiss grows steeply with it
+            rad += nz * flow * 0.022 * spec.exNoise * std::min(2.0, speed * speed / (150.0 * 150.0));
             p.send(b.fIn, back);
             rad = b.air.lp(rad);
             exL += rad * b.panL; exR += rad * b.panR;
