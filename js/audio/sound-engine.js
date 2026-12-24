@@ -5,7 +5,7 @@ import { RATE } from './sim-core.js';
 const WASM_URL = './wasm-engine/pkg/gas_sim.wasm';
 const ECHO_URL = './assets/audio/exhaust-echo.wav';
 // How much of a real exhaust's echo each microphone hears, added to the direct sound.
-export const ECHO_MIX = { behind_car: 0.5, far_behind: 0.5, engine_bay: 0.15, driver_seat: 0.25 };
+export const ECHO_MIX = { behind_car: 0.5, far_behind: 0.5, engine_bay: 0.15, driver_seat: 0.25, standing_behind: 0.5, beside: 0.35, in_front: 0.2 };
 
 // Scales a recorded echo so that at a mix of 1 it is as loud as the direct sound.
 export function normalizeEcho(samples) {

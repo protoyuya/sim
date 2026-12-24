@@ -491,6 +491,16 @@ export const EXHAUST_HEADERS = {
     name: 'Unequal-Length / Stepped',
     description: 'Adds aggressive pulse interference, deeper burble, and raw metallic rasp.',
   },
+  s54_us: {
+    id: 's54_us',
+    name: 'BMW S54 factory, US (cats in headers)',
+    description: 'Short primaries straight into a catalytic converter on each header. Best with the OEM midpipe and muffler on the S54.',
+  },
+  s54_euro: {
+    id: 's54_euro',
+    name: 'BMW S54 factory, Europe (cats under floor)',
+    description: 'Free-breathing headers, with the converters about a metre further back under the front seats. Best with the OEM midpipe and muffler on the S54.',
+  },
 };
 
 export const EXHAUST_MIDPIPES = {
@@ -765,5 +775,23 @@ export const LISTENER_POSITIONS = {
     name: 'Far Behind (Trackside)',
     shortName: '4. Far Behind',
     description: '15–20 ft behind the car: air-absorbed highs, blended exhaust howl, and open-air trackside reflection.',
+  },
+  standing_behind: {
+    id: 'standing_behind',
+    name: 'Standing 3 m Behind',
+    shortName: '5. Behind, 3 m',
+    description: 'Straight behind the tailpipes, where the exhaust is brightest and the body hides the engine.',
+  },
+  beside: {
+    id: 'beside',
+    name: 'Standing Beside the Car',
+    shortName: '6. Beside',
+    description: 'Two metres from the rear wheel: the exhaust loses its highs from this angle, and the engine is heard directly.',
+  },
+  in_front: {
+    id: 'in_front',
+    name: 'Standing in Front',
+    shortName: '7. In Front',
+    description: 'Two metres from the nose: mostly intake and engine, with the exhaust as a dull note from the far end.',
   },
 };

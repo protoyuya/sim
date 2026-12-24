@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CarRig } from '../tools/car-rig.mjs';
+import { LISTENER_POSITIONS } from '../js/presets.js';
 import { SPEC_FIELDS } from '../js/audio/sim-spec.js';
 
 const off = (value, target) => Math.abs(value / target - 1);
@@ -172,4 +173,23 @@ test('a report from before a reset does not start the 0-60 timer', () => {
   rig.run(1);
   assert.equal(rig.physics.perf.time0to60, null);
   assert.equal(rig.physics.status, 'running');
+});
+
+test('both S54 factory exhausts run, and make close to the real power', () => {
+  for (const headersId of ['s54_us', 's54_euro']) {
+    const rig = new CarRig('s54', { headersId, midpipeId: 'stock_cat', mufflerId: 'stock' });
+    const hp = (rig.torqueAt(7900) * 7900) / 7127;
+    assert.ok(off(hp, 333) < 0.08, `${headersId}: ${hp.toFixed(0)} hp`);
+  }
+});
+
+test('every listening position makes a sound of its own', () => {
+  const sums = Object.keys(LISTENER_POSITIONS).map((listenerId) => {
+    const rig = new CarRig('s54', { listenerId });
+    rig.sound = [];
+    rig.run(2);
+    assert.ok(rig.peak > 0.05 && rig.peak <= 1, `${listenerId} peaks at ${rig.peak}`);
+    return rig.sound.reduce((sum, block) => block.reduce((s, x) => s + Math.abs(x), sum), 0).toFixed(3);
+  });
+  assert.equal(new Set(sums).size, sums.length);
 });

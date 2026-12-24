@@ -17,7 +17,7 @@ export const TELEMETRY = [
 export const CONTROLS = [
   'throttle', 'brake', 'clutch', 'ignition', 'autoClutch', 'autoBlip', 'afr', 'advanceDeg', 'volume', 'mic',
 ];
-export const MICS = { behind_car: 0, engine_bay: 1, driver_seat: 2, far_behind: 3 };
+export const MICS = { behind_car: 0, engine_bay: 1, driver_seat: 2, far_behind: 3, standing_behind: 4, beside: 5, in_front: 6 };
 
 export class SimCore {
   constructor(module) {
