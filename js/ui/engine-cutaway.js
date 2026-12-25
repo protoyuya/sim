@@ -126,9 +126,11 @@ export class EngineCutawayView {
       return;
     }
     this._next = next;
-    const sudden = Math.abs(next.rpm / now.rpm - 1) > 0.06 || Math.abs(next.manifoldBar(0) - now.manifoldBar(0)) > 0.06
-      || next.focus !== now.focus || Math.abs(next.throttle - now.throttle) > 0.1;
-    if (sudden) this._useNext();
+    const changed = Math.abs(next.rpm / now.rpm - 1) > 0.06 || Math.abs(next.manifoldBar(0) - now.manifoldBar(0)) > 0.06
+      || Math.abs(next.throttle - now.throttle) > 0.1;
+    // Gas that is burning here cannot turn into a charge that never lit
+    const fits = this.deg < 300 || next.lit === now.lit;
+    if (next.focus !== now.focus || (changed && fits)) this._useNext();
   }
 
   _useNext() {
@@ -294,7 +296,7 @@ export class EngineCutawayView {
     ctx.lineTo(x + Math.cos(turn) * part.half, y + Math.sin(turn) * part.half);
     ctx.stroke();
     const beside = duct.track.place(duct.track.length * 0.84);
-    if (cycle.ownThrottles) this._text('Throttle', x, y - part.half - 9, { align: 'center', color: MUTED });
+    if (cycle.ownThrottles) this._text('Throttle', x, line.track.place(0)[1] - part.half - 9, { align: 'center', color: MUTED });
     else if (!narrow) this._text('Throttle', beside[0] + duct.parts[0].half + 9, beside[1] + 4, { color: MUTED });
     const [mx, my] = duct.track.place(0);
     this._text('Air in', mx, my + 17, { align: 'center', color: AIR_COLOR });

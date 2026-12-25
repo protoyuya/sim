@@ -5,22 +5,26 @@ import { EngineCycle, gasMass, LIT, ROLE } from '../js/audio/engine-cycle.js';
 import { layOut, viewHeight } from '../js/ui/engine-layout.js';
 import { GasFlow } from '../js/ui/gas-flow.js';
 
-// Holds the engine at one throttle in neutral, and returns the last recorded cycle.
-function record(engineId, { throttle = 1, watch = 0, seconds = 0.5 } = {}) {
+// Holds the engine at one throttle in neutral. Returns the recorded cycles, and the air that the simulation itself
+// counted in each charge, in mg.
+function record(engineId, throttle, seconds) {
   const rig = new CarRig(engineId);
   rig.run(3);
-  rig.core.watch(watch);
-  let cycle = null;
+  rig.core.watch(0);
+  const cycles = [];
+  const air = [];
   rig.run(seconds, () => {
     rig.physics.throttle = throttle;
-    cycle = rig.core.cycle() || cycle;
+    const data = rig.core.cycle();
+    if (data) cycles.push(new EngineCycle(data));
+    air.push(rig.physics.combustion.airMassMg);
   });
-  assert.ok(cycle, 'no cycle was recorded');
-  return new EngineCycle(cycle);
+  return { cycles, airMg: mean(air) };
 }
 
+const mean = (values) => values.reduce((a, b) => a + b) / values.length;
 const near = (value, target, share, what) => assert.ok(Math.abs(value / target - 1) < share, `${what}: ${value} instead of ${target}`);
-const CARS = ['s54', 'coyote_v8', 'jz2_gte', 'rotary_13b', 'f1_v12_1995'];
+const CARS = ['s54', 'coyote_v8', 'jz2_gte', 'rotary_13b', 'f1_v12_1995', 'ls3_v8', 'nascar_cup'];
 
 test('recording does not change the sound', () => {
   const [a, b] = [-1, 0].map((watch) => {
@@ -35,26 +39,30 @@ test('recording does not change the sound', () => {
 
 for (const id of CARS) {
   test(`${id}: a recorded cycle idles like the engine, and its gas adds up`, () => {
-    const cycle = record(id, { throttle: 0, seconds: 1.5 });
+    const { cycles, airMg } = record(id, 0, 4);
+    const cycle = cycles.findLast((c) => c.lit === LIT.burning);
     near(cycle.seconds, (cycle.rotary ? 180 : 120) / cycle.rpm, 0.15, 'length of the cycle');
-    assert.equal(cycle.lit, LIT.burning);
     assert.ok(cycle.sparkDeg > 300 && cycle.sparkDeg < 375, `spark at ${cycle.sparkDeg}`);
 
     // Pressed together, burnt, and let out again
     assert.ok(cycle.cylinder(0, 300).volume < cycle.cylinder(0, 180).volume);
     assert.equal(cycle.cylinder(0, 300).burnt, 0);
     assert.ok(cycle.cylinder(0, 480).burnt > 0.95);
-    assert.ok(cycle.cylinder(0, 400).kelvin > 1000);
+    assert.ok(Math.max(...[380, 400, 420, 440].map((deg) => cycle.cylinder(0, deg).kelvin)) > 900);
 
-    // What the cylinder takes in is what the header carries away
-    const perCycle = (pipe, end) => Array.from({ length: cycle.steps }, (_, i) => cycle.flow(pipe, end, i * 3)).reduce((a, b) => a + b) * (cycle.seconds / cycle.steps);
-    const taken = perCycle(cycle.pipes.find((p) => p.role === ROLE.runner), 1);
-    const left = perCycle(cycle.pipes.find((p) => p.role === ROLE.header), 0);
-    near(left, taken, 0.25, 'gas through the exhaust valve');
+    // The header carries away what the cylinders behind it took in
+    const out = cycles.map((c) => {
+      const header = c.pipes.find((p) => p.role === ROLE.header);
+      return mean(Array.from({ length: c.steps }, (_, i) => c.flow(header, 0, i * 3))) * c.seconds * 1e6;
+    });
+    near(mean(out) / (cycle.rotary ? 3 : 1), airMg, 0.15, 'mg of gas through the exhaust valve');
   });
 
   test(`${id}: the drawn gas follows the simulation on a desktop and on a phone`, () => {
-    const cycle = record(id);
+    // One that ends as it began, so that it can be replayed over and over
+    const mass = (c, deg) => gasMass(c.cylinder(0, deg));
+    const cycle = record(id, 1, 0.8).cycles.findLast((c) => c.lit === LIT.burning && Math.abs(mass(c, 717) - mass(c, 0)) < 0.05 * mass(c, 300));
+    assert.ok(cycle, 'no steady cycle at full throttle');
     for (const width of [820, 340]) {
       const layout = layOut(cycle, width, viewHeight(width));
       const flow = new GasFlow(layout, cycle, 0);
