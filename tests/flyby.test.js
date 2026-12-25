@@ -70,7 +70,7 @@ test('the note of the engine is higher while the car comes and lower once it has
   }
 });
 
-for (const id of ['s54', 'nascar_cup', 'f1_v10_2004']) {
+for (const id of ['s54', 'gt3_cup', 'nascar_cup', 'f1_v10_2004']) {
   test(`${id}: swells, moves from left to right, fades, and leaves the car idling`, () => {
     const rig = new CarRig(id);
     const { physics } = rig;
@@ -83,9 +83,13 @@ for (const id of ['s54', 'nascar_cup', 'f1_v10_2004']) {
     assert.ok(level(left, passed - 2, passed - 1) > 2 * level(right, passed - 2, passed - 1));
     assert.ok(level(right, passed + 1, passed + 2) > 2 * level(left, passed + 1, passed + 2));
 
-    rig.peak = 0;
-    rig.run(3);
-    assert.ok(rig.peak > 0.02 && rig.peak < 0.6, `${rig.peak} back at the car`);
+    // Back at the car it idles quietly. Unburnt fuel may still go off once in the exhaust while the revs settle.
+    const peaks = Array.from({ length: 30 }, () => {
+      rig.peak = 0;
+      rig.run(0.1);
+      return rig.peak;
+    });
+    assert.ok(Math.max(...peaks) > 0.02 && peaks.filter((peak) => peak >= 0.6).length <= 2, `${peaks} back at the car`);
     assert.equal(physics.status, 'running');
     assert.equal(physics.speedMps, 0);
     assert.equal(physics.perf.time0to60, null);

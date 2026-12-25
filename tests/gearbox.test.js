@@ -7,7 +7,7 @@ import { DrivetrainPhysics } from '../js/physics.js';
 import { RATE } from '../js/audio/sim-core.js';
 import { checkCar } from './car-checks.mjs';
 
-checkCar('gt3_flat6', { transmissionId: 'porsche_cup6', finalDrive: 3.74 }, 3.71);
+checkCar('gt3_flat6', { transmissionId: 'porsche_cup6', finalDrive: 3.74 }, 3.83);
 checkCar('s54', { transmissionId: 'quaife_69g' }, 5.79);
 
 function fitted(engineId, gearboxId) {

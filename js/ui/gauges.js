@@ -238,7 +238,7 @@ export class InstrumentCluster {
     const endAngle = Math.PI * 2.25;
     const span = endAngle - startAngle;
     const isMph = this.unit === 'mph';
-    const isHighTopSpeed = eng.id.startsWith('f1_') || eng.id === 'ferrari_f136' || eng.id === 'lexus_lfa_v10' || eng.id === 'nascar_cup';
+    const isHighTopSpeed = eng.id.startsWith('f1_') || eng.id === 'ferrari_f136' || eng.id === 'lexus_lfa_v10' || eng.id === 'gt3_flat6' || eng.id === 'nascar_cup';
     // Authentic E46 M3 dual-scale: 0-185 MPH (with inner 0-300 KM/H) for street cars, 0-220 MPH / 360 KM/H for F1/supercars
     const maxMph = isHighTopSpeed ? 220 : 185;
     const maxKmh = isHighTopSpeed ? 360 : 300;

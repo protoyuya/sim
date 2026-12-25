@@ -12,7 +12,7 @@ const AFTER_SEC = 5; // after it has passed
 // Where the engine is, in metres ahead of the middle of the car. Estimates from the layout of each car.
 const FRONT_ENGINE_M = 1.4;
 const MID_ENGINE_M = -0.8;
-const ENGINE_M = { gt3_flat6: -1.9, ferrari_f136: MID_ENGINE_M };
+const ENGINE_M = { gt3_flat6: -1.9, gt3_cup: -1.9, ferrari_f136: MID_ENGINE_M };
 // The Cup car's pipes come out in front of the rear wheels. The others' are at the tail.
 const EXHAUST_M = { nascar_cup: -0.4 };
 const TAIL_M = -2.2;

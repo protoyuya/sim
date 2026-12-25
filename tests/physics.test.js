@@ -291,9 +291,10 @@ test('louder parts are heard as louder, and full throttle is much louder than id
 test('every car starts with its factory parts', () => {
   for (const id of Object.keys(ENGINES)) {
     const { config } = new CarRig(id).physics;
-    const race = id.startsWith('f1_') || id === 'nascar_cup';
-    assert.equal(config.midpipeId, race ? 'catless' : 'stock_cat', id);
-    assert.equal(config.mufflerId, race ? 'straight' : 'stock', id);
+    const open = id.startsWith('f1_') || id === 'nascar_cup';
+    const cup = id === 'gt3_cup'; // has to keep a converter, but not a muffler
+    assert.equal(config.midpipeId, open ? 'catless' : cup ? 'sport_cat' : 'stock_cat', id);
+    assert.equal(config.mufflerId, open || cup ? 'straight' : 'stock', id);
   }
 });
 
