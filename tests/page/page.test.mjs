@@ -231,17 +231,20 @@ test('the engine view plays on its phone tab, and a tap picks another cylinder',
   await page.waitForTimeout(300);
   assert.notEqual(await picture(), before, 'it moves');
 
-  // The orange frame around the second cylinder
+  // A pixel in the colour of the frame, on the left edge of the second cylinder. Each pixel is judged alone, because
+  // the piston passes there too.
   const canvas = page.locator('#cutawayCanvas');
   const { width, height } = await canvas.boundingBox();
-  const framed = () => canvas.evaluate((el, [x, y]) => {
+  const framed = ([x, y]) => {
+    const el = document.getElementById('cutawayCanvas');
     const scale = el.width / el.clientWidth;
-    const [r, g, b] = el.getContext('2d').getImageData(x * scale - 6, y * scale, 12, 1).data.reduce((max, v, i) => { max[i % 4] = Math.max(max[i % 4], v); return max; }, [0, 0, 0, 0]);
-    return r > 200 && g < 200 && b < 120;
-  }, [8 + (width - 16 - 35) / 6 + 7, height - 50]);
-  assert.equal(await framed(), false);
+    const { data } = el.getContext('2d').getImageData(x * scale - 6, y * scale, 12, 1);
+    for (let i = 0; i < data.length; i += 4) if (data[i] > 240 && data[i + 1] < 110 && data[i + 2] < 60) return true;
+    return false;
+  };
+  const edge = [8 + (width - 16 - 35) / 6 + 7, height - 50];
+  assert.equal(await page.evaluate(framed, edge), false);
   await canvas.tap({ position: { x: 90, y: height - 50 } });
-  await page.waitForTimeout(1200);
-  assert.equal(await framed(), true, 'the second cylinder is chosen');
+  await page.waitForFunction(framed, edge, { timeout: 10000 }); // the second cylinder is chosen
   assert.deepEqual(errors, []);
 });
