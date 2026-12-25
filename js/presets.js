@@ -185,6 +185,44 @@ export const ENGINES = {
       'High-revving 5.0L DOHC cross-plane V8 with throaty low-end burble, deep chesty midrange, and a ferocious top-end roar.',
   },
 
+  ls3_v8: {
+    id: 'ls3_v8',
+    name: 'Chevrolet LS3 6.2L V8',
+    subtitle: 'Corvette C6 • 6.2L Pushrod V8, two cranks',
+    layout: '90° Pushrod V8',
+    displacement: '6.2L',
+    cylinders: 8,
+    boreMm: 103.25,
+    strokeMm: 92.0,
+    rodLenMm: 154.9,
+    compressionRatio: 10.7,
+    curbWeightKg: 1455,
+    tireGrip: 1.02,
+    strokeCycle: 720,
+    firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
+    // Which sides fire when depends on the crank. js/audio/sim-spec.js holds the numbers.
+    cranks: ['cross_plane', 'flat_plane'], // the factory's first
+    idleRpm: 650,
+    redlineRpm: 6600,
+    tachMax: 8000,
+    published: { hp: 430, hpRpm: 5900, nm: 575, nmRpm: 4600 }, // without the optional two-mode exhaust
+    sound: {
+      mechanicalWhine: 0.09,
+      runnerLenM: [0.70, 0.76],
+      primaryDiaMm: 47.6,
+      pipeLenM: 1.9,
+      defaultIntake: 'stock',
+      defaultHeaders: 'cast',
+      defaultMidpipe: 'stock_cat',
+      defaultMuffler: 'stock',
+      defaultTransmission: 'tremec_tr6060',
+      defaultFlywheel: 'dual_mass',
+      defaultAero: 'corvette_c6',
+    },
+    description:
+      'Big 6.2L pushrod V8 with one cam in the block. The factory cross-plane crank gives the American rumble. Swap in a flat-plane crank below to hear the same engine fire evenly from side to side.',
+  },
+
   rotary_13b: {
     id: 'rotary_13b',
     name: 'Mazda 13B-REW',
@@ -421,6 +459,20 @@ export const ENGINES = {
   },
 };
 
+// Only for engines that list them under `cranks`.
+export const CRANKS = {
+  cross_plane: {
+    id: 'cross_plane',
+    name: 'Cross-Plane (Factory)',
+    description: 'Crank pins 90° apart. Each side of the engine fires at uneven intervals, and that is the V8 rumble.',
+  },
+  flat_plane: {
+    id: 'flat_plane',
+    name: 'Flat-Plane (Custom)',
+    description: 'Crank pins 180° apart. The two sides fire in turn, evenly, so the rumble goes. The lighter crank also revs up a little faster. Never sold by the factory in this engine.',
+  },
+};
+
 export const INTAKES = {
   stock: {
     id: 'stock',
@@ -605,6 +657,18 @@ export const TRANSMISSIONS = {
     gearWhine: 0.05,
     autoBlipDefault: true,
   },
+  tremec_tr6060: {
+    id: 'tremec_tr6060',
+    name: 'Tremec TR6060 (6-Speed Manual)',
+    type: 'manual',
+    description: 'Corvette C6 6-speed manual (2.66 / 1.78 / 1.30 / 1.00 / 0.74 / 0.50) with 3.42 final drive and a very tall 6th.',
+    gears: [0, 2.66, 1.78, 1.3, 1.0, 0.74, 0.5],
+    reverseRatio: 2.9,
+    finalDrive: 3.42,
+    shiftTimeMs: 260,
+    gearWhine: 0.05,
+    autoBlipDefault: false,
+  },
   mazda_5mt: {
     id: 'mazda_5mt',
     name: 'Mazda FD3S (5-Speed Manual)',
@@ -682,7 +746,7 @@ export const TRANSMISSIONS = {
 export const FINAL_DRIVES = [
   { value: 3.13, label: '3.13 (Supra MK4 Tall)' },
   { value: 3.15, label: '3.15 (BMW E92 M3 M-DCT)' },
-  { value: 3.42, label: '3.42 (Lexus LFA)' },
+  { value: 3.42, label: '3.42 (Lexus LFA / Corvette C6)' },
   { value: 3.62, label: '3.62 (BMW E46 M3)' },
   { value: 3.73, label: '3.73 (Mustang GT PP)' },
   { value: 4.1, label: '4.10 (RX-7 FD / Track)' },
@@ -706,6 +770,14 @@ export const AERO_SETUPS = {
     cd: 0.32,
     cl: 0.08,
     frontalArea: 2.15,
+  },
+  corvette_c6: {
+    id: 'corvette_c6',
+    name: 'Corvette C6 (OEM)',
+    description: 'Low, slippery factory body (Cd 0.28).',
+    cd: 0.28,
+    cl: 0.08,
+    frontalArea: 2.07,
   },
   low_drag: {
     id: 'low_drag',
