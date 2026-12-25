@@ -20,6 +20,7 @@ const MPH = 2.236936; // per m/s
 const TARGET_60_MPH_MPS = 60 / MPH;
 const TARGET_100_KMH_MPS = 100 / 3.6;
 const QUARTER_MILE_M = 402.336;
+const CREEP_MPS = 2.5; // a car in gear rolls at up to about 5 mph without any gas
 const STOCK_AFR = 13.2;
 const STOCK_TIMING_DEG = 22;
 const PULL_STALL_SEC = 2; // a pull ends once the car has stopped getting faster for this long
@@ -215,6 +216,11 @@ export class DrivetrainPhysics {
   // Back to what the car's own engine computer does.
   resetTuning() {
     Object.assign(this.combustion, { targetAfr: STOCK_AFR, autoTiming: true, manualTimingDeg: STOCK_TIMING_DEG });
+  }
+
+  get isStockTune() {
+    const { targetAfr, autoTiming } = this.combustion;
+    return targetAfr === STOCK_AFR && autoTiming;
   }
 
   setIgnition(on) {
@@ -479,9 +485,10 @@ export class DrivetrainPhysics {
   _stepPerfTimer(dt, speed, distance) {
     const p = this.perf;
     const before = this.speedMps;
-    // Ready again once the car has come back to a stop
-    if (speed < 0.12 && p.state !== 'READY' && p.elapsedSec > 0.5) p.state = 'READY';
-    if (p.state === 'READY' && speed >= 0.22 && this.gear >= 1) {
+    // Ready again once the car has come back to a stop, or only creeps with the foot off the gas: that is not a run
+    const creeping = speed < CREEP_MPS && this.throttle < 0.05;
+    if (creeping || (speed < 0.12 && p.elapsedSec > 0.5)) p.state = 'READY';
+    if (p.state === 'READY' && !creeping && speed >= 0.22 && this.gear >= 1) {
       this.resetPerfTimer();
       p.state = 'RUNNING';
       this._distanceM = distance;

@@ -720,6 +720,20 @@ kbd {
   gap: 3px;
 }
 
+.perf-note {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  font-size: 0.8rem;
+}
+
+.perf-note[hidden] {
+  display: none;
+}
+
 .perf-label {
   font-size: 0.66rem;
   font-weight: 700;

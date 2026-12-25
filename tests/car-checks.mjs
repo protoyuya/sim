@@ -5,6 +5,14 @@ import { CarRig } from '../tools/car-rig.mjs';
 import { ENGINES } from '../js/presets.js';
 
 const POWER_TOLERANCE = 0.08;
+// What each stock car did when these were noted, from a standing start through Dyno Pull. A car that gets faster or
+// slower by accident fails here. After a change that is meant to do that, update the number.
+const TIME_TOLERANCE = 0.05;
+const SEC_0_TO_60 = {
+  s54: 5.31, s65_v8: 4.74, gt3_flat6: 3.41, jz2_gte: 5.42, coyote_v8: 4.6, ls3_v8: 4.37, rotary_13b: 5.37,
+  ferrari_f136: 3.27, lexus_lfa_v10: 3.57, nascar_cup: 2.96,
+  f1_v12_1995: 2.38, f1_v10_2004: 2.3, f1_v8_2012: 2.34, f1_v6_hybrid: 2.39,
+};
 const off = (value, target) => Math.abs(value / target - 1);
 const range = (values) => [Math.min(...values), Math.max(...values)];
 
@@ -43,7 +51,8 @@ export function checkCar(engineId, parts = {}) {
     }
     assert.ok(!physics.demoPullActive, 'the pull never ended');
     assert.ok([1, 2, 3, 4].every((g) => gears.has(g)), `used gears ${[...gears]}`);
-    assert.ok(physics.perf.time0to60 > 1.5 && physics.perf.time0to60 < 6.5, `0-60 in ${physics.perf.time0to60} s`);
+    const sec = physics.perf.time0to60;
+    assert.ok(off(sec, SEC_0_TO_60[engineId]) < TIME_TOLERANCE, `0-60 in ${sec} s instead of ${SEC_0_TO_60[engineId]}`);
     rig.run(1);
     [low, high] = range(rig.run(1));
     assert.equal(physics.status, 'running');

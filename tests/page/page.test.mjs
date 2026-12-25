@@ -118,6 +118,17 @@ test('another car starts with its own tuning', async () => {
   assert.equal(await text(page, 'timingVal'), 'AUTO');
 });
 
+test('the timer says when the tune is not stock, and can put it back', async () => {
+  const { page } = await browser.open();
+  assert.ok(await page.locator('#tuneNote').isHidden());
+  await page.locator('#afrSlider').fill('17');
+  await page.reload();
+  assert.ok(await page.locator('#tuneNote').isVisible());
+  await page.locator('#stockTuneBtn').click();
+  assert.ok(await page.locator('#tuneNote').isHidden());
+  assert.equal(await text(page, 'afrVal'), '13.2 : 1');
+});
+
 test('a sound the browser paused can be resumed', async () => {
   const { page } = await browser.open();
   await page.evaluate(() => {

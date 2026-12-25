@@ -94,6 +94,8 @@ const perf0to60 = document.getElementById('perf0to60');
 const perf0to100 = document.getElementById('perf0to100');
 const perfQuarter = document.getElementById('perfQuarter');
 const perfElapsed = document.getElementById('perfElapsed');
+const tuneNote = document.getElementById('tuneNote');
+const stockTuneBtn = document.getElementById('stockTuneBtn');
 
 // Combustion & ECU Elements
 const cutawayRate = document.getElementById('cutawayRate');
@@ -398,6 +400,7 @@ function syncTuningUI() {
   timingSlider.disabled = autoTiming;
   timingSlider.value = String(manualTimingDeg);
   timingVal.textContent = autoTiming ? 'AUTO' : `${manualTimingDeg}° BTDC`;
+  tuneNote.hidden = physics.isStockTune;
 }
 
 function syncUIWithConfig() {
@@ -561,6 +564,13 @@ function initControls() {
 
   timingSlider.addEventListener('input', () => {
     physics.combustion.manualTimingDeg = Number(timingSlider.value);
+    syncTuningUI();
+    sound.applyConfig(physics);
+    saveSettings();
+  });
+
+  stockTuneBtn.addEventListener('click', () => {
+    physics.resetTuning();
     syncTuningUI();
     sound.applyConfig(physics);
     saveSettings();
