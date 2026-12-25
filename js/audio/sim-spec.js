@@ -77,7 +77,7 @@ const SIX_UNEQUAL = [0.95, 1.12];
 // Fields as in PipeSpec in wasm-engine/gas-sim/gas_sim.hpp: length m, diameter m, loss Hz, gain, kind (0 open,
 // 1 catalyst, 2 packed, 3 chamber), how far the pipes reach into a chamber on each side (m), drag.
 const open = (len, dia, drag = 0) => [len, dia, 12000, 0.985, 0, 0, 0, drag];
-const catalyst = (len, dia) => [len, dia, 5000, 0.95, 1, 0, 0, 0.3];
+const catalyst = (len, dia) => [len, dia, 9000, 0.95, 1, 0, 0, 0.3];
 const packed = (len, dia, hz, drag = 0.25) => [len, dia, hz, 0.98, 2, 0, 0, drag];
 const chamber = (len, dia, pocketIn, pocketOut, drag) => [len, dia, 5000, 0.96, 3, pocketIn, pocketOut, drag];
 
@@ -160,7 +160,7 @@ function buildExhaust(physics, tune, turbo) {
   const muffler = mufflerSections(config.mufflerId, pipe, layout);
   const tail = open(0.3, pipe * 1.1, 0.2);
   const cat = { stock_cat: catalyst(0.13, pipe * 1.65), sport_cat: catalyst(0.05, pipe * 1.65) }[config.midpipeId];
-  const resonator = config.midpipeId === 'stock_cat' && layout.m > 2 ? packed(0.35, pipe * 1.2, 2200, 0.2) : null;
+  const resonator = config.midpipeId === 'stock_cat' && layout.m > 2 ? packed(0.35, pipe * 1.2, 3500, 0.2) : null;
   const length = (list) => list.reduce((sum, s) => sum + (s ? s[0] : 0), 0);
 
   sections.push(open(0.08, pipe));

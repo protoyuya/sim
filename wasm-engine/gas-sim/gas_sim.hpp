@@ -120,13 +120,20 @@ struct Duct {
     OnePole soakF, soakB;
     double  drag = 0, drag0 = 0, resist = 0;       // pressure lost at the entry: drag * U^2 + resist * U
     HeatLoss heat;
+    // Waves shorter than a chamber is wide do not fill it. They beam across, and leak through the holes in its tubes.
+    Delay    beam;
+    OnePole  beamLow;
+    double   beamOut = 0, beamD = 1;
 
     void init(const PipeSpec& s, double len, double before, double c, double rho, double steepness) {
         const double area = PI * s.dia * s.dia / 4;
         kind = s.kind;
         const double open = kind == Section::Chamber ? std::max(0.02, len - s.pocketIn - s.pocketOut) : len;
         pipe.init(open, area, c, rho, s.lossHz, s.gain, kind == Section::Open ? steepness : 0);
-        if (kind == Section::Chamber) { in.init(s.pocketIn, area, c, rho); out.init(s.pocketOut, area, c, rho); }
+        if (kind == Section::Chamber) {
+            in.init(s.pocketIn, area, c, rho); out.init(s.pocketOut, area, c, rho);
+            beam.init(len / c * SR * 1.5 + 8); beamLow.set(1000); beamD = len / c * SR;
+        }
         if (kind == Section::Packed)  { soakF.set(s.lossHz); soakB.set(s.lossHz); }
         // Friction in 600 square channels per square inch, of which three quarters are open
         if (kind == Section::Catalyst) resist = 28.4 * 4e-5 * len / (0.9e-3 * 0.9e-3 * 0.75 * area);
@@ -146,11 +153,19 @@ struct Duct {
         const double speed = pipe.speed;
         const double f = pipe.passF(speed), b = pipe.passB(speed);
         if (kind == Section::Packed) {             // the shortest waves beam straight down the tube
-            const double past = 0.05 + 0.6 * bypass;
+            const double past = 0.2 + 0.5 * bypass;
             pipe.outF = soakF.lp(pipe.outF) * (1 - past) + f * past;
             pipe.outB = soakB.lp(pipe.outB) * (1 - past) + b * past;
         }
         in.arrive(speed); out.arrive(speed);
+    }
+    // Takes the share that beams across out of the wave that comes in.
+    void beamAcross(double& wave) {
+        if (kind != Section::Chamber) return;
+        const double high = 0.7 * (wave - beamLow.lp(wave));
+        wave -= high;
+        beamOut = beam.read(std::max(1.0, beamD / pipe.speed));
+        beam.write(high);
     }
 };
 
@@ -730,7 +745,7 @@ private:
         if (A <= 1e-9) { c.Ux = 0; return; }
         double Up;
         const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-        if (Pp > c.P) A *= 0.4;                                          // the valve is a worse nozzle backwards
+        if (Pp > c.P) A *= 0.2;                                          // the valve is a worse nozzle backwards
         const double md = valveFlow(c.P, c.T, c.V, Pp, h.heat.gas, h.pipe.Z, A, Up, PATM);
         h.mass += md * DT; h.energy += md * DT * (md > 0 ? c.T : h.hot);
         moveMass(c, md, h.heat.gas, 0);
@@ -796,7 +811,7 @@ private:
         const double inF = pBox - PATM - duct.outB, Ud = (inF - duct.outB) * duct.Y;
         pBox = clampd(pBox + 1.4 * DT / Vpl * PATM * (boxFlow - Ud), 0.5 * PATM, 2 * PATM);
         const double back = -ductTip.lp(duct.outF) * 0.96, n = static_cast<double>(cyls.size());
-        const double hiss = inNoise.lp(rng.bi()) * hissSum / n * 0.02;
+        const double hiss = inNoise.lp(rng.bi()) * hissSum / n * 0.007;
         in = duct.outF + back + spec.boxLeak * boxWall.hp(boxFlow) / (n * cyls[0].trumpet.Y) + hiss;
         duct.send(inF, back);
         pPlenum += (portSum / n - pPlenum) * DT * 120;                   // what a pressure gauge shows
@@ -815,7 +830,7 @@ private:
         if (omega < 5) pPlenum += (PATM - pPlenum) * DT * 3;
         pPlenum = clampd(pPlenum, 0.12 * PATM, 6 * PATM);
 
-        const double hiss = inNoise.lp(rng.bi()) * std::fabs(Ud) * duct.Z * 0.02;
+        const double hiss = inNoise.lp(rng.bi()) * std::fabs(Ud) * duct.Z * 0.007;
         const double back = -ductTip.lp(duct.outF) * 0.96;
         in = duct.outF + back + hiss;
         duct.send(duct.outB + duct.Z * Ud, back);
@@ -838,6 +853,8 @@ private:
             b.fIn = b.pj - p0.outB;
         }
         const size_t np = banks[0].ducts.size();
+        for (auto& b : banks)
+            for (size_t k = 1; k + 1 < np; ++k) b.ducts[k].beamAcross(b.ducts[k - 1].pipe.outF);
         for (size_t k = 0; k + 1 < np; ++k) {                              // joints, and the X-pipe
             double avg = 0;
             for (auto& b : banks) {
@@ -857,7 +874,7 @@ private:
                 Duct &p = b.ducts[k], &q = b.ducts[k + 1];
                 const double shift = mix * (avg - b.pj), left = b.pj + shift, right = b.pn + shift;
                 p.pipe.send(b.fIn, left - p.pipe.outF); p.out.send(left - p.out.out);
-                b.fIn = right - q.pipe.outB;            q.in.send(right - q.in.out);
+                b.fIn = right - q.pipe.outB + p.beamOut; q.in.send(right - q.in.out);
             }
         }
         // The faster the gas streams out, the less of each wave the open end sends back.
@@ -871,7 +888,7 @@ private:
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
             // Speed of the gas, m/s. Its hiss grows steeply with it
             const double speed = (p.outF - back) * p.Y / b.tipArea * b.ducts[np - 1].heat.gas / b.hot;
-            rad += nz * flow * 0.022 * spec.exNoise * std::min(2.0, speed * speed / (150.0 * 150.0));
+            rad += nz * flow * 0.007 * spec.exNoise * std::min(2.0, speed * speed / (150.0 * 150.0));
             p.send(b.fIn, back);
             rad = b.air.lp(rad);
             exL += rad * b.panL; exR += rad * b.panR;
@@ -983,11 +1000,12 @@ private:
     }
     double roadSound() {
         const double n = rng.bi(), sp = car.vel / 40;
-        double y = roadLp.lp(n) * 3.0 * std::min(1.5, sp) + windHp.hp(windLp.lp(n)) * 0.95 * std::min(4.0, sp * sp);
+        // Kept faint on purpose: at its real level, the wind would hide the engine.
+        double y = roadLp.lp(n) * 0.25 * std::min(1.5, sp) + windHp.hp(windLp.lp(n)) * 0.08 * std::min(4.0, sp * sp);
         // Tyres past their grip: scrub plus a wavering squeal.
         const double over = clampd((std::fabs(car.slip) - 0.16) * 4, 0, 1) * clampd(std::fabs(car.wheel - car.vel) / 2.0, 0, 1);
         sqEnv += (over - sqEnv) * DT * (over > sqEnv ? 25 : 12);
-        if (sqEnv > 0.002) y += sqEnv * (sq1.run(n) * 17.0 + sq2.run(n) * 9.0 + scrubLp.lp(n) * 1.3);
+        if (sqEnv > 0.002) y += sqEnv * (sq1.run(n) * 17.0 + sq2.run(n) * 9.0 + scrubLp.lp(n) * 0.5);
         return y;
     }
 
@@ -1006,7 +1024,7 @@ private:
             // Air tearing through the wheel, most when it pumps hard.
             const double made = boost / (spec.boostBar * 1e5), air = clampd(exFlow / exFlowRef, 0, 1.2);
             const double nz = rng.bi();
-            y += rushHp.hp(whLp.lp(nz)) * made * (0.2 + 0.8 * air) * 0.5 * spec.whistle;
+            y += rushHp.hp(whLp.lp(nz)) * made * (0.2 + 0.8 * air) * 0.2 * spec.whistle;
             // The bypass valve: back into the intake it is a short sigh, into the open air a loud hiss.
             y += bovHp.hp(bovLp.lp(nz)) * bypass * std::sqrt(std::max(0.0, boost) / 1e5) * (spec.vented ? 1.3 : 0.35);
         } else {
