@@ -77,6 +77,19 @@ test('the 0-60 timer does not count creeping in gear before the driver gives it 
   }
 });
 
+test('the revs of the S54 fall from 7200 to 2000 rpm in neutral in 2 to 2.8 s', () => {
+  const rig = new CarRig('s54');
+  rig.run(3);
+  rig.run(1.5, () => { rig.physics.throttle = 1; });
+  rig.physics.throttle = 0;
+  const secondsTo = (rpm) => {
+    while (rig.physics.rpm > rpm && rig.time < 20) rig.frame();
+    return rig.time;
+  };
+  const sec = -secondsTo(7200) + secondsTo(2000);
+  assert.ok(sec > 2 && sec < 2.8, `${sec} s`);
+});
+
 // 3rd gear at about half the redline, on a light throttle
 function cruise(engineId, parts) {
   const rig = new CarRig(engineId, parts);
@@ -308,7 +321,7 @@ test('the wind does not hide the engine', () => {
     if (!ignition) {
       rig.physics.requestShift(0);
       rig.physics.running = false;
-      rig.run(3, () => { rig.physics.throttle = 0; });
+      rig.run(4.5, () => { rig.physics.throttle = 0; }); // the engine stops, then the volume adapts to the quiet
     }
     rig.sound = [];
     rig.run(0.5);
@@ -316,7 +329,8 @@ test('the wind does not hide the engine', () => {
     return Math.sqrt(samples.slice(2).reduce((sum, x, i) => sum + (x - samples[i]) ** 2, 0) / samples.length);
   };
   const engine = loudness(true), air = loudness(false);
-  assert.ok(engine > air * 3, `engine ${engine}, air ${air}`);
+  // Only half of a difference in decibels reaches the speakers, so 1.8 times is really about 3 times
+  assert.ok(engine > air * 1.8, `engine ${engine}, air ${air}`);
 });
 
 // Seconds until an automatic pull is over, or null

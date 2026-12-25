@@ -9,8 +9,8 @@ const POWER_TOLERANCE = 0.08;
 // slower by accident fails here. After a change that is meant to do that, update the number.
 const TIME_TOLERANCE = 0.05;
 const SEC_0_TO_60 = {
-  s54: 5.28, s65_v8: 4.82, gt3_flat6: 3.35, jz2_gte: 5.42, coyote_v8: 4.6, ls3_v8: 4.37, rotary_13b: 5.37,
-  ferrari_f136: 3.3, lexus_lfa_v10: 3.59, nascar_cup: 2.96,
+  s54: 5.31, s65_v8: 4.74, gt3_flat6: 3.41, jz2_gte: 5.42, coyote_v8: 4.6, ls3_v8: 4.37, rotary_13b: 5.37,
+  ferrari_f136: 3.27, lexus_lfa_v10: 3.57, nascar_cup: 2.96,
   f1_v12_1995: 2.38, f1_v10_2004: 2.3, f1_v8_2012: 2.34, f1_v6_hybrid: 2.39,
 };
 const off = (value, target) => Math.abs(value / target - 1);

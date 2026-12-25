@@ -34,13 +34,14 @@ const EVEN_BANKS = [0, 1];
 // The LS3 fires 1-8-7-2-6-5-4-3, which comes to the same pattern of sides.
 const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
+// friction is what makes the revs fall when you lift off. Below about 1.2, a high-revving road engine takes too long.
 const TUNING = {
   s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
-    breath: 1.19, runner: 0.38, ivo: 328, evc: 389, ivc: 618, heat: 1.08, friction: 0.8, camPhase: 20 },
+    breath: 1.19, runner: 0.38, ivo: 328, evc: 389, ivc: 618, heat: 1.135, friction: 1.28, camPhase: 20 },
   s65_v8: { ...ROAD, itb: true, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
-    breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.01, friction: 0.83, camPhase: 50 },
+    breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.066, friction: 1.28, camPhase: 50 },
   gt3_flat6: { ...ROAD, direct: true, itb: true, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
-    breath: 1.23, runner: 0.5, ivo: 325, evc: 390, ivc: 618, heat: 1.04, friction: 0.75, camPhase: 17 },
+    breath: 1.23, runner: 0.5, ivo: 325, evc: 390, ivc: 618, heat: 1.095, friction: 1.28, camPhase: 17 },
   jz2_gte: { ...ROAD, switchRpm: 4000, shaftHz: 2500, inertia: 0.21, banks: [0], evo: 128, pipeMm: 89, steep: 1.0,
     breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
   coyote_v8: { ...ROAD, direct: true, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
@@ -55,9 +56,9 @@ const TUNING = {
     pipeMm: 76, steep: 1.4, boreStroke: 1, headerMm: 50, headerLen: 0.58,
     breath: 0.82, runner: 0.21, ivo: 342, evc: 377, ivc: 608, heat: 0.9, friction: 1.13 },
   ferrari_f136: { ...ROAD, direct: true, fuelCooling: 0.08, driven: 0.82, inertia: 0.24, banks: EVEN_BANKS, pipeMm: 64, steep: 1.15,
-    breath: 1.22, runner: 0.32, ivo: 342, evc: 379, ivc: 602, heat: 1.01, friction: 0.75, camPhase: 26 },
+    breath: 1.22, runner: 0.32, ivo: 342, evc: 379, ivc: 602, heat: 1.063, friction: 1.28, camPhase: 26 },
   lexus_lfa_v10: { ...ROAD, itb: true, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
-    breath: 1.37, runner: 0.33, ivo: 312, evc: 401, ivc: 601, heat: 1.02, friction: 0.85, camPhase: 50 },
+    breath: 1.37, runner: 0.33, ivo: 312, evc: 401, ivc: 601, heat: 1.055, friction: 1.28, camPhase: 50 },
   nascar_cup: { ...ROAD, inertia: 0.2, banks: CROSS_PLANE, evo: 109, burnVar: 0.05, pipeMm: 82, steep: 1.2, plenum: 6.7,
     breath: 1.28, runner: 0.278, ivo: 325, evc: 390, ivc: 594, heat: 1.08, friction: 0.77 },
   f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35,
