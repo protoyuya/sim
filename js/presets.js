@@ -634,6 +634,10 @@ export const EXHAUST_MUFFLERS = {
   },
 };
 
+// cars: the only cars that a race gearbox is offered for. Road gearboxes fit every car.
+// teeth: only for straight-cut gearboxes, whose gears are simulated tooth by tooth (wasm-engine/gas-sim/gearbox.hpp).
+//   pairs: [driving, driven] teeth of each gear, or sum: the teeth of a pair together, from which they are worked out.
+//   input, final: gears before and after those, always turning. A third number is how far slanted teeth overlap.
 export const TRANSMISSIONS = {
   getrag_420g: {
     id: 'getrag_420g',
@@ -743,29 +747,49 @@ export const TRANSMISSIONS = {
     gearWhine: 0.14,
     autoBlipDefault: true,
   },
-  dogbox5: {
-    id: 'dogbox5',
-    name: '5-Speed Straight-Cut Dog-Box (Race)',
+  quaife_69g: {
+    id: 'quaife_69g',
+    name: 'Quaife 69G Dog-Box (6-Speed Sequential, Straight-Cut)',
     type: 'sequential',
-    description: 'Motorsport sequential gearbox with loud straight-cut gear whine and brutal flat-shifts.',
-    gears: [0, 3.15, 2.18, 1.62, 1.26, 1.0],
-    reverseRatio: 3.2,
-    finalDrive: 4.1,
+    cars: ['s54', 's65_v8', 'jz2_gte', 'coyote_v8', 'ls3_v8', 'rotary_13b'],
+    description: 'A racing gearbox sold for this kind of car (2.76 / 2.05 / 1.57 / 1.22 / 1.00 / 0.87). Straight-cut gears whine, and dog rings bang into gear. 5th is direct, so it whines less. Keeps the car\'s own final drive.',
+    gears: [0, 2.759, 2.05, 1.565, 1.217, 1.0, 0.87], // Quaife's list of spur ratios
+    reverseRatio: 2.8,
+    finalDrive: null, // the axle stays
     shiftTimeMs: 90,
-    gearWhine: 0.78, // unmistakable race-car straight-cut whine!
+    gearWhine: 0,
     autoBlipDefault: true,
+    // Quaife does not publish the teeth. These fit the ratios. 5th locks the input to the output.
+    teeth: { input: [21, 27], sum: 48, direct: 5 },
+  },
+  porsche_cup6: {
+    id: 'porsche_cup6',
+    name: 'Porsche GT3 Cup Dog-Box (6-Speed Sequential, Straight-Cut)',
+    type: 'sequential',
+    cars: ['gt3_flat6'],
+    description: 'The gearbox of the 992 GT3 Cup race car, with its real tooth counts (3.15 / 2.35 / 1.85 / 1.50 / 1.25 / 1.07). Straight-cut gears whine, and dog rings bang into gear.',
+    gears: [0, 41 / 13, 40 / 17, 37 / 20, 36 / 24, 30 / 24, 30 / 28],
+    reverseRatio: 3.0,
+    finalDrive: 3.74,
+    shiftTimeMs: 80,
+    gearWhine: 0,
+    autoBlipDefault: true,
+    // From Porsche's technical data: bevel gears 15/23, final drive 16/39. The bevel gears are taken to come first.
+    teeth: { input: [15, 23, 1.3], final: [16, 39], pairs: [null, [13, 41], [17, 40], [20, 37], [24, 36], [24, 30], [28, 30]] },
   },
   nascar_seq5: {
     id: 'nascar_seq5',
     name: 'NASCAR Next Gen 5-Speed Sequential Transaxle',
     type: 'sequential',
-    description: 'Rear-mounted 5-speed sequential. The final drive is changed for each track: 3.45 at Daytona, 6.20 at Martinsville.',
+    description: 'Rear-mounted 5-speed sequential with straight-cut gears and dog rings. The final drive is changed for each track: 3.45 at Daytona, 6.20 at Martinsville.',
     gears: [0, 2.25, 1.72, 1.38, 1.16, 1.0], // 1st to 4th are estimates: the real ones are not published
     reverseRatio: 2.4,
     finalDrive: 4.5,
     shiftTimeMs: 90,
-    gearWhine: 0.45,
+    gearWhine: 0,
     autoBlipDefault: true,
+    // Estimated. The gears in front are what the teams swap for another final drive; the bevel gears stay.
+    teeth: { input: 'swapped', sum: 54, final: [10, 35, 1.3] },
   },
   f1_seq7: {
     id: 'f1_seq7',
@@ -776,8 +800,9 @@ export const TRANSMISSIONS = {
     reverseRatio: 3.1,
     finalDrive: 4.65,
     shiftTimeMs: 18,
-    gearWhine: 0.42,
+    gearWhine: 0,
     autoBlipDefault: true,
+    teeth: { sum: 60, final: [11, 51], seamless: true }, // estimated, without the bevel gears
   },
   f1_seq8: {
     id: 'f1_seq8',
@@ -788,10 +813,14 @@ export const TRANSMISSIONS = {
     reverseRatio: 3.1,
     finalDrive: 4.35,
     shiftTimeMs: 20,
-    gearWhine: 0.38,
+    gearWhine: 0,
     autoBlipDefault: true,
+    teeth: { sum: 60, final: [12, 52], seamless: true }, // estimated, without the bevel gears
   },
 };
+
+// The gearboxes that a car can have.
+export const gearboxesFor = (engineId) => Object.values(TRANSMISSIONS).filter((t) => !t.cars || t.cars.includes(engineId));
 
 export const FINAL_DRIVES = [
   { value: 3.13, label: '3.13 (Supra MK4 Tall)' },
@@ -800,6 +829,7 @@ export const FINAL_DRIVES = [
   { value: 3.45, label: '3.45 (NASCAR Daytona)' },
   { value: 3.62, label: '3.62 (BMW E46 M3)' },
   { value: 3.73, label: '3.73 (Mustang GT PP)' },
+  { value: 3.74, label: '3.74 (Porsche GT3 Cup)' },
   { value: 4.1, label: '4.10 (RX-7 FD / Track)' },
   { value: 4.19, label: '4.19 (Porsche 992 GT3)' },
   { value: 4.35, label: '4.35 (F1 V6 Hybrid)' },

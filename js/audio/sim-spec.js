@@ -11,6 +11,10 @@ export const SPEC_FIELDS = [
   'exLevel', 'inLevel', 'mechLevel', 'gearWhine', 'block0', 'block1', 'block2',
   'mass', 'grip', 'driven', 'cdA', 'clA', 'efficiency', 'shiftTime', 'wheelR', 'manual', 'gears',
   'ratioR', 'ratio1', 'ratio2', 'ratio3', 'ratio4', 'ratio5', 'ratio6', 'ratio7', 'ratio8',
+  'dogs', 'dogGap', 'inputInertia', 'gearCentre', 'gearFace',
+  'inputA', 'inputB', 'inputOverlap', 'finalA', 'finalB', 'finalOverlap',
+  'teethRA', 'teethRB', 'teeth1A', 'teeth1B', 'teeth2A', 'teeth2B', 'teeth3A', 'teeth3B', 'teeth4A', 'teeth4B',
+  'teeth5A', 'teeth5B', 'teeth6A', 'teeth6B', 'teeth7A', 'teeth7B', 'teeth8A', 'teeth8B',
 ];
 
 const MAX_CYL = 16;
@@ -197,6 +201,42 @@ export function headerSize({ engine, headers }) {
   };
 }
 
+// The teeth of a straight-cut gearbox, or zeros for a road gearbox. Apart from the tooth counts in presets.js,
+// these are estimates: sizes that suit the torque, and dog rings with six dogs.
+function buildTeeth({ transmission, config }) {
+  const { teeth } = transmission;
+  const out = Object.fromEntries(SPEC_FIELDS.slice(SPEC_FIELDS.indexOf('dogs')).map((name) => [name, 0]));
+  if (!teeth) return out;
+  const split = (sum, ratio) => {
+    const driving = Math.round(sum / (1 + ratio));
+    return [driving, sum - driving];
+  };
+  // Both gears of the next pair are already engaged when a seamless gearbox shifts, so there is hardly a gap.
+  Object.assign(out, {
+    dogs: 6,
+    dogGap: ((teeth.seamless ? 1.5 : 14) * Math.PI) / 180,
+    inputInertia: teeth.seamless ? 0.0015 : 0.003,
+    gearCentre: 0.09,
+    gearFace: 0.018,
+  });
+  const [inputA, inputB, inputOverlap = 0] = teeth.input === 'swapped' ? split(64, (config.finalDrive * teeth.final[0]) / teeth.final[1]) : teeth.input || [0, 0];
+  Object.assign(out, { inputA, inputB, inputOverlap });
+  if (teeth.final) {
+    const [a, b, overlap = 0] = teeth.final;
+    // Another final drive changes the driven gear, unless the gears in front are the ones that change
+    const share = teeth.input === 'swapped' ? 1 : config.finalDrive / transmission.finalDrive;
+    Object.assign(out, { finalA: a, finalB: Math.round(b * share), finalOverlap: overlap });
+  }
+  const before = teeth.input && teeth.input !== 'swapped' && !teeth.pairs ? inputB / inputA : 1; // counted in the gear's ratio
+  const set = (name, gear, ratio) => {
+    if (gear === teeth.direct) return; // stays 0: straight through
+    [out[`teeth${name}A`], out[`teeth${name}B`]] = teeth.pairs?.[gear] || split(teeth.sum || 54, ratio / before);
+  };
+  set('R', 0, transmission.reverseRatio);
+  for (let g = 1; g < transmission.gears.length; g++) set(g, g, transmission.gears[g]);
+  return out;
+}
+
 export function buildSimSpec(physics) {
   const eng = physics.engine;
   const { intake, headers, midpipe, muffler, transmission, config } = physics;
@@ -278,6 +318,7 @@ export function buildSimSpec(physics) {
     manual: transmission.type === 'manual' ? 1 : 0,
     gears: transmission.gears.length - 1,
     ratioR: transmission.reverseRatio * config.finalDrive,
+    ...buildTeeth(physics),
   };
   for (let g = 1; g <= 8; g++) scalars[`ratio${g}`] = (transmission.gears[g] || 0) * config.finalDrive;
 

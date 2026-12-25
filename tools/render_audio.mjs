@@ -1,6 +1,7 @@
 // Renders the car's sound to a WAV file without a browser, with the same simulation as the page.
 //   node tools/render_audio.mjs --engine s54 --listener behind_car --out s54.wav
 //   node tools/render_audio.mjs --engine ls3_v8 --crank flat_plane --out corvette-flat.wav
+//   node tools/render_audio.mjs --engine gt3_flat6 --gearbox porsche_cup6 --listener driver_seat --out cup.wav
 //   node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
 //   node tools/render_audio.mjs --engine s54 --echo 0        (without the recorded exhaust echo)
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { parseArgs } from 'node:util';
 import { CarRig } from './car-rig.mjs';
 import { ECHO_MIX, normalizeEcho } from '../js/audio/sound-engine.js';
 
-const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener', 'crank'];
+const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener', 'crank', 'gearbox'];
 const { values: args } = parseArgs({
   options: { ...Object.fromEntries(names.map((n) => [n, { type: 'string' }])), flyby: { type: 'boolean' } },
 });
@@ -21,6 +22,10 @@ for (const name of ['crank', 'intake', 'headers', 'midpipe', 'muffler', 'listene
 
 const rig = new CarRig(engineId, parts);
 const { physics } = rig;
+if (args.gearbox) {
+  physics.setTransmission(args.gearbox);
+  rig.fit(false);
+}
 rig.sound = [];
 rig.run(args.flyby ? 0.1 : 3.5);
 if (args.flyby) {

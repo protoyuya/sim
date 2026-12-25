@@ -8,7 +8,7 @@
 namespace {
 
 constexpr int MAX_CYL = 16, MAX_PIPES = 12, PIPE_FIELDS = 8, BLOCK = 128;
-constexpr int SCALARS = 70;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
+constexpr int SCALARS = 99;                       // must match SPEC_FIELDS in js/audio/sim-spec.js
 constexpr int SPEC_SIZE = SCALARS + 1 + MAX_CYL * 4 + 1 + MAX_PIPES * PIPE_FIELDS;
 constexpr int FADE = static_cast<int>(gas::SR * 0.06);
 
@@ -55,6 +55,11 @@ Spec readSpec() {
     c.manual = *p++ > 0.5;
     c.gears = std::min(gas::MAX_GEARS, static_cast<int>(*p++));
     for (double& r : c.ratio) r = *p++;           // reverse, then first to eighth
+    gas::GearTrain& g = c.train;
+    g.dogs = static_cast<int>(*p++);
+    for (double* f : {&g.gap, &g.inputInertia, &g.centre, &g.face}) *f = *p++;
+    for (gas::TeethSpec* t : {&g.input, &g.final}) { t->driving = *p++; t->driven = *p++; t->overlap = *p++; }
+    for (auto& t : g.pair) { t.driving = *p++; t.driven = *p++; }                    // reverse, then first to eighth
     p = specBuf + SCALARS;
     const int cylinders = std::min(MAX_CYL, static_cast<int>(*p++));
     for (int i = 0; i < cylinders; ++i, p += 4)
@@ -135,12 +140,12 @@ EXPORT(render) float* render(int frames) {
     if (engine->asleep() && !engine->controls.ignition) { old.reset(); fade = 0; return out; }
     studio.carX = engine->car.distance - passAt; studio.carV = engine->car.vel;
     studio.render(out, frames, [](double* x) {
-        engine->step(x[0], x[1], x[2], x[3]); x[4] = engine->road;
+        engine->step(x[0], x[1], x[2], x[3]); x[4] = engine->road; x[5] = engine->gears;
         recorder.look(*engine);
         if (fade > 0) {
-            double y[5]; old->step(y[0], y[1], y[2], y[3]); y[4] = old->road;
+            double y[gas::SIGNALS]; old->step(y[0], y[1], y[2], y[3]); y[4] = old->road; y[5] = old->gears;
             const double t = 0.5 - 0.5 * std::cos(gas::PI * fade / FADE);  // share of the old engine
-            for (int i = 0; i < 5; ++i) x[i] = x[i] * (1 - t) + y[i] * t;
+            for (int i = 0; i < gas::SIGNALS; ++i) x[i] = x[i] * (1 - t) + y[i] * t;
             --fade;
         }
     });

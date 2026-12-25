@@ -34,9 +34,9 @@ public:
         for (auto& a : air) a.clear();
     }
 
-    // s: exhaust L and R, intake, mechanical, road. x: the middle of the car. v: its speed in m/s.
+    // s: exhaust L and R, intake, mechanical, road, gearbox. x: the middle of the car. v: its speed in m/s.
     void step(const double* s, double x, double v, double& L, double& R) {
-        const double exhaust = 0.6 * (s[0] + s[1]), engine = 0.9 * s[2] + 1.3 * s[3] + 0.3 * s[4];
+        const double exhaust = 0.6 * (s[0] + s[1]), engine = 0.9 * s[2] + 1.3 * s[3] + 0.3 * s[4] + s[5];
         // Like Studio, this keeps half of the difference in loudness that the car makes itself. It is done before
         // the sound sets off, so that it does not undo the swelling and fading as the car passes.
         const double heard = ears.hp(exhaust + engine), pk = heard * heard;
