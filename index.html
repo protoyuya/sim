@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>DYNO — Car Engine & Sound Simulator</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
-<body>
+<body data-view="drive">
   <div class="app-shell">
     <!-- Top Control Bar -->
     <header class="top-bar">
@@ -18,14 +18,19 @@
         </div>
       </div>
 
+      <button id="carBtn" class="btn phone-only" title="Choose a car">
+        <span id="carBtnName">BMW E46 M3</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+
       <div class="top-actions">
-        <button id="ignitionBtn" class="btn btn-ignition" title="Start / Stop Engine Audio">
+        <button id="ignitionBtn" class="btn btn-ignition" title="Start or stop the engine">
           <span class="led-dot"></span>
           <span id="ignitionLabel">START ENGINE</span>
         </button>
 
         <button id="blipBtn" class="btn btn-secondary" title="Quick Throttle Blip">Blip</button>
-        <button id="demoPullBtn" class="btn btn-accent" title="Automated 1st to 4th Gear Pull">Dyno Pull 1→4</button>
+        <button id="demoPullBtn" class="btn btn-accent" title="Automated 1st to 4th Gear Pull">Dyno Pull</button>
         <button id="flybyBtn" class="btn btn-accent" title="Stand beside the track while the car passes at full throttle">Flyby</button>
         <button id="resetBtn" class="btn btn-secondary" title="Reset speed to 0, Neutral gear, idle RPM">↺ Reset</button>
 
@@ -37,6 +42,11 @@
         <button id="unitToggleBtn" class="btn btn-secondary btn-sm" title="Toggle MPH / KM/H">MPH</button>
       </div>
     </header>
+
+    <div id="loadError" class="load-error" role="alert" hidden>
+      <span id="loadErrorText"></span>
+      <button id="loadRetryBtn" class="btn">Try again</button>
+    </div>
 
     <!-- Main Two-Column Workspace -->
     <main class="workspace">
@@ -69,7 +79,7 @@
         </div>
 
         <!-- Measured Performance Timer (0-60 MPH / 0-100 KM/H / 1/4 Mile) -->
-        <div class="panel perf-bar">
+        <div class="panel perf-bar" data-tab="data">
           <div class="perf-item">
             <span class="perf-label">0–60 MPH</span>
             <span id="perf0to60" class="perf-val mono">--.-- s</span>
@@ -100,10 +110,12 @@
             <div class="paddle-row">
               <button id="shiftDownBtn" class="btn btn-paddle">
                 <span>− DOWNSHIFT</span>
+                <small id="shiftDownTo" class="shift-to phone-only"></small>
                 <kbd>Q / ←</kbd>
               </button>
               <button id="shiftUpBtn" class="btn btn-paddle btn-paddle-up">
                 <span>UPSHIFT +</span>
+                <small id="shiftUpTo" class="shift-to phone-only"></small>
                 <kbd>E / →</kbd>
               </button>
             </div>
@@ -130,12 +142,13 @@
               <span>ANALOG PEDALS</span>
               <label class="toggle-chip toggle-inline" title="Keep throttle held where you release it so you can tune exhaust at steady RPM">
                 <input type="checkbox" id="holdThrottleToggle" />
-                <span>Hold Gas (Dyno Lock)</span>
+                <span>Hold Gas</span>
               </label>
             </div>
 
             <div class="pedals-hint">
-              Drag vertically, use mouse wheel on gas, or hold <kbd>W</kbd> / <kbd>S</kbd> / <kbd>C</kbd>
+              <span class="hint-mouse">Drag up to press, click then scroll for fine control, or hold <kbd>W</kbd> / <kbd>S</kbd> / <kbd>C</kbd></span>
+              <span class="hint-touch">Slide up on a pedal to press it harder</span>
             </div>
 
             <div class="pedal-box">
@@ -194,6 +207,10 @@
           </div>
         </div>
 
+        <!-- On phones the Drive screen has its own start button and a compact choice of listening position -->
+        <button id="startCover" class="btn start-cover phone-only">START ENGINE</button>
+        <select id="listenerSelect" class="styled-select phone-only" aria-label="Listening position"></select>
+
         <!-- Listening Position -->
         <div class="panel listener-panel">
           <div class="panel-header">
@@ -207,7 +224,7 @@
         </div>
 
         <!-- Live Audio Waveform & FFT Visualizer -->
-        <div class="panel scope-panel">
+        <div class="panel scope-panel" data-tab="data">
           <div class="panel-header">
             <span>EXHAUST ACOUSTIC SPECTRUM &amp; WAVEFORM</span>
             <span id="telemetryReadout" class="mono-pill">850 RPM • LOAD 10% • N</span>
@@ -216,9 +233,9 @@
         </div>
 
         <!-- 4-Stroke Combustion Chamber & ECU Simulation -->
-        <div class="panel combustion-panel">
+        <div class="panel combustion-panel" data-tab="tune">
           <div class="panel-header">
-            <span>4-STROKE COMBUSTION SIMULATION (AIR + FUEL + SPARK)</span>
+            <span>COMBUSTION AND ENGINE TUNING</span>
             <div class="comb-header-right">
               <select id="cutawaySpeedSelect" class="styled-select select-compact" title="Visual animation speed">
                 <option value="0.035" selected>1/30x Slow-Mo</option>
@@ -282,9 +299,9 @@
       <!-- RIGHT: Modular Component Workbench -->
       <aside class="builder-col">
         <!-- Engine Selection -->
-        <div class="panel builder-card">
+        <div class="panel builder-card" data-tab="car">
           <div class="panel-header">
-            <span>1. ENGINE BLOCK</span>
+            <span>1. CAR</span>
             <span id="engineRedlineBadge" class="mono-pill">REDLINE 8,000 RPM</span>
           </div>
           <div id="enginePresetGrid" class="engine-grid">
@@ -299,7 +316,7 @@
         </div>
 
         <!-- Intake & Forced Induction -->
-        <div class="panel builder-card">
+        <div class="panel builder-card" data-tab="tune">
           <div class="panel-header">
             <span>2. INTAKE &amp; INDUCTION</span>
           </div>
@@ -308,7 +325,7 @@
         </div>
 
         <!-- Exhaust Setup (3 Modular Stages) -->
-        <div class="panel builder-card">
+        <div class="panel builder-card" data-tab="tune">
           <div class="panel-header">
             <span>3. EXHAUST SYSTEM</span>
           </div>
@@ -344,7 +361,7 @@
         </div>
 
         <!-- Transmission & Drivetrain -->
-        <div class="panel builder-card">
+        <div class="panel builder-card" data-tab="tune">
           <div class="panel-header">
             <span>4. TRANSMISSION &amp; DRIVETRAIN</span>
           </div>
@@ -368,7 +385,7 @@
         </div>
 
         <!-- Live Dyno Torque & Horsepower Graph -->
-        <div class="panel builder-card dyno-panel">
+        <div class="panel builder-card dyno-panel" data-tab="data">
           <div class="panel-header">
             <span>5. LIVE DYNO CHART (HP &amp; TORQUE)</span>
             <span class="mono-pill">WOT CURVE</span>
@@ -377,6 +394,13 @@
         </div>
       </aside>
     </main>
+
+    <nav id="tabBar" class="tab-bar phone-only" aria-label="Screens">
+      <button data-view="drive">Drive</button>
+      <button data-view="car">Car</button>
+      <button data-view="tune">Tune</button>
+      <button data-view="data">Data</button>
+    </nav>
   </div>
 
   <script type="module" src="./js/main.js"></script>

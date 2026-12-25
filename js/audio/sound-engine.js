@@ -22,6 +22,7 @@ export class SoundEngine {
     this.echoGain = null;
     this.muted = false;
     this.volume = 0.75;
+    this.failed = null; // why there is no engine to hear: 'unsupported', 'load', or null
     this._starting = null;
     this._module = null; // promise of the compiled simulation
     this._worker = null;
@@ -30,6 +31,8 @@ export class SoundEngine {
 
     this._measureId = 0;
     this._measuredKey = '';
+    this._job = null; // the newest build, kept to measure it again after a failure
+    this._measureFailed = false;
     this._wanted = null; // build that is on the dyno
     this._ready = null; // newest build with known loudness
     this._engineOnTrack = null;
@@ -45,13 +48,28 @@ export class SoundEngine {
   }
 
   // Call from a click or a key press. Browsers do not allow sound before that.
+  // Safe to call again: it tries whatever failed once more, and resumes sound that the browser paused.
   async init() {
+    if (!window.AudioWorkletNode || !window.WebAssembly || !window.Worker) {
+      this.failed = 'unsupported';
+      throw new Error('This browser has no AudioWorklet, WebAssembly or Worker');
+    }
+    this.failed = null;
+    if (this._measureFailed) this._measure(this._job);
     this._starting ??= this._start().catch((err) => {
       this._starting = null; // so that the next click tries again
+      this.ctx?.close(); // a context does not load a worklet again after a failure
+      this.ctx = null;
+      this.failed = 'load';
       throw err;
     });
     await this._starting;
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    // Not only 'suspended': iPhones also report 'interrupted', for example after a call
+    if (this.ctx.state !== 'running') await this.ctx.resume();
+  }
+
+  get paused() {
+    return Boolean(this.node) && this.ctx.state !== 'running';
   }
 
   async _start() {
@@ -78,7 +96,7 @@ export class SoundEngine {
     // The page stops sending pedals in a hidden tab, so stop the car as well.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) ctx.suspend();
-      else ctx.resume();
+      else ctx.resume().catch(() => {}); // the next tap tries again
     });
     this._fit();
   }
@@ -122,26 +140,39 @@ export class SoundEngine {
     const { id: engineId, idleRpm, redlineRpm } = physics.engine;
     this._wanted = { id: ++this._measureId, spec, engineId, physics };
     const stockSpec = buildSimSpec(stockCar(engineId));
-    this._measure({ id: this._measureId, spec, stockSpec, engineId, idleRpm, redlineRpm, ecu: { afr, advanceDeg } });
+    this._job = { id: this._measureId, spec, stockSpec, engineId, idleRpm, redlineRpm, ecu: { afr, advanceDeg } };
+    this._measure(this._job);
   }
 
   async _measure(job) {
+    this._measureFailed = false;
     try {
       const module = await this._loadModule();
       if (!this._worker) {
         this._worker = new Worker(new URL('./dyno-worker.js', import.meta.url), { type: 'module' });
         this._worker.postMessage({ module });
         this._worker.onmessage = ({ data }) => this._onMeasured(data);
+        this._worker.onerror = (event) => {
+          this._worker.terminate();
+          this._worker = null;
+          this._onMeasureFailed(event);
+        };
       }
       this._worker.postMessage(job);
     } catch (err) {
-      this._measuredKey = '';
-      console.error('The simulation failed to load:', err);
+      this._onMeasureFailed(err);
     }
+  }
+
+  _onMeasureFailed(err) {
+    this._measureFailed = true;
+    this.failed = 'load';
+    console.error('The simulation failed to load:', err);
   }
 
   _onMeasured({ id, levels, curve }) {
     if (id !== this._measureId) return;
+    this.failed = null;
     if (curve) this._wanted.physics.dynoCurve = curve;
     if (levels) {
       this._ready = { ...this._wanted, levels };
@@ -161,7 +192,7 @@ export class SoundEngine {
   // Once per frame: sends the pedals and reads back what the car did.
   update(physics) {
     if (!this.node) {
-      if (this._starting && physics.running) physics.status = 'loading';
+      physics.status = this._starting && physics.running && !this.failed ? 'loading' : 'off';
       return;
     }
     // Wait for the car that is picked: until it has been measured, another one is still running.
@@ -182,7 +213,7 @@ export class SoundEngine {
       this._report = null;
       this._fitted = true;
     } else if (!this._fitted) {
-      physics.status = physics.running ? 'loading' : 'off';
+      physics.status = physics.running && !this.failed ? 'loading' : 'off';
     }
   }
 }
