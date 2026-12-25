@@ -19,7 +19,7 @@
       </div>
 
       <div class="top-actions">
-        <button id="ignitionBtn" class="btn btn-ignition" title="Start / Stop Engine Audio">
+        <button id="ignitionBtn" class="btn btn-ignition" title="Start or stop the engine">
           <span class="led-dot"></span>
           <span id="ignitionLabel">START ENGINE</span>
         </button>
@@ -36,6 +36,11 @@
         <button id="unitToggleBtn" class="btn btn-secondary btn-sm" title="Toggle MPH / KM/H">MPH</button>
       </div>
     </header>
+
+    <div id="loadError" class="load-error" role="alert" hidden>
+      <span id="loadErrorText"></span>
+      <button id="loadRetryBtn" class="btn">Try again</button>
+    </div>
 
     <!-- Main Two-Column Workspace -->
     <main class="workspace">
@@ -134,7 +139,7 @@
             </div>
 
             <div class="pedals-hint">
-              Drag vertically, use mouse wheel on gas, or hold <kbd>W</kbd> / <kbd>S</kbd> / <kbd>C</kbd>
+              Drag up to press, click then scroll for fine control, or hold <kbd>W</kbd> / <kbd>S</kbd> / <kbd>C</kbd>
             </div>
 
             <div class="pedal-box">

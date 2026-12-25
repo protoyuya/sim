@@ -271,3 +271,43 @@ test('the wind does not hide the engine', () => {
   const engine = loudness(true), air = loudness(false);
   assert.ok(engine > air * 3, `engine ${engine}, air ${air}`);
 });
+
+// Seconds until an automatic pull is over, or null
+function pullSeconds(rig, limit) {
+  const start = rig.time;
+  while (rig.physics.demoPullActive && rig.time - start < limit) rig.frame();
+  return rig.physics.demoPullActive ? null : rig.time - start;
+}
+
+test('an automatic pull ends, also on a build that cannot reach the redline', () => {
+  for (const [engineId, parts, afr] of [['gt3_flat6', { finalDrive: 3.13 }], ['s54', {}, 18.5]]) {
+    const rig = new CarRig(engineId, parts);
+    if (afr) rig.physics.combustion.targetAfr = afr;
+    rig.run(2);
+    rig.physics.startDemoPull();
+    assert.ok(pullSeconds(rig, 80), `${engineId} is still pulling, in gear ${rig.physics.gear}`);
+  }
+});
+
+test('an automatic pull starts the engine, and switching the ignition off ends it', () => {
+  const { physics } = new CarRig('s54');
+  physics.setIgnition(false);
+  physics.startDemoPull();
+  assert.ok(physics.running);
+  physics.setIgnition(false);
+  assert.ok(!physics.demoPullActive);
+});
+
+test('changing the engine at speed starts from a standstill, with no time and stock tuning', () => {
+  const rig = cruise('s54');
+  const { physics } = rig;
+  assert.ok(physics.getSpeedMph() > 20);
+  physics.combustion.targetAfr = 17;
+  physics.applyEngineDefaults('coyote_v8');
+  // The old car is still in the simulation while the new one is being measured
+  rig.run(1, () => { physics.throttle = 0.5; });
+  assert.equal(physics.perf.state, 'READY');
+  assert.equal(physics.perf.time0to60, null);
+  assert.ok(physics.getSpeedMph() < 1);
+  assert.equal(physics.combustion.targetAfr, 13.2);
+});

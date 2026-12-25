@@ -1,6 +1,8 @@
 // Tactile Analog Pedal Controller (Drag, Wheel, Touch, Keyboard & Gamepad)
 import { isDrivingKey } from './keyboard.js';
 
+const GAS_KEYS = ['KeyW', 'ArrowUp', 'Space'];
+
 export class PedalController {
   constructor({ clutchEl, brakeEl, throttleEl, holdToggleEl, onUserInteract }) {
     this.els = {
@@ -16,7 +18,8 @@ export class PedalController {
 
     // Keyboard state
     this.keys = new Set();
-    this.activeDrag = null;
+    this.pointers = { clutch: null, brake: null, throttle: null }; // the finger or mouse on each pedal
+    this.wheelPedal = null; // clicked, and the mouse is still on it
 
     this._bindPedal('clutch', clutchEl);
     this._bindPedal('brake', brakeEl);
@@ -26,7 +29,7 @@ export class PedalController {
     if (this.holdToggleEl) {
       this.holdToggleEl.addEventListener('change', () => {
         this.holdThrottle = this.holdToggleEl.checked;
-        if (!this.holdThrottle && this.activeDrag !== 'throttle') {
+        if (!this.holdThrottle && this.pointers.throttle === null) {
           this.values.throttle = 0;
         }
       });
@@ -49,21 +52,23 @@ export class PedalController {
 
     const onPointerDown = (e) => {
       e.preventDefault();
-      this.onUserInteract();
-      this.activeDrag = name;
+      if (this.pointers[name] !== null) return;
+      this.onUserInteract(name);
+      this.pointers[name] = e.pointerId;
+      this.wheelPedal = name;
       el.setPointerCapture(e.pointerId);
       el.classList.add('active');
       updateFromClientY(e.clientY);
     };
 
     const onPointerMove = (e) => {
-      if (this.activeDrag !== name) return;
+      if (this.pointers[name] !== e.pointerId) return;
       updateFromClientY(e.clientY);
     };
 
     const onPointerUp = (e) => {
-      if (this.activeDrag !== name) return;
-      this.activeDrag = null;
+      if (this.pointers[name] !== e.pointerId) return;
+      this.pointers[name] = null;
       el.classList.remove('active');
       if (el.hasPointerCapture(e.pointerId)) {
         el.releasePointerCapture(e.pointerId);
@@ -77,13 +82,15 @@ export class PedalController {
     el.addEventListener('pointermove', onPointerMove);
     el.addEventListener('pointerup', onPointerUp);
     el.addEventListener('pointercancel', onPointerUp);
+    el.addEventListener('pointerleave', () => (this.wheelPedal = null));
 
-    // Mouse wheel fine analog adjustment
+    // Mouse wheel fine analog adjustment, only on a pedal that was clicked. Otherwise the page scrolls.
     el.addEventListener(
       'wheel',
       (e) => {
+        if (this.wheelPedal !== name) return;
         e.preventDefault();
-        this.onUserInteract();
+        this.onUserInteract(name);
         const delta = e.deltaY < 0 ? 0.04 : -0.04;
         this.values[name] = Math.max(0, Math.min(1, this.values[name] + delta));
         // If user scrolls throttle up, auto-enable Hold mode so it doesn't snap away immediately
@@ -104,9 +111,9 @@ export class PedalController {
         e.preventDefault(); // no page scrolling, and no letters changing a focused <select>
       }
       this.keys.add(e.code);
-      if (['KeyW', 'ArrowUp', 'Space', 'KeyS', 'ArrowDown', 'KeyC'].includes(e.code)) {
-        this.onUserInteract();
-      }
+      if (GAS_KEYS.includes(e.code)) this.onUserInteract('throttle');
+      else if (['KeyS', 'ArrowDown'].includes(e.code)) this.onUserInteract('brake');
+      else if (e.code === 'KeyC') this.onUserInteract('clutch');
     });
     window.addEventListener('keyup', (e) => {
       this.keys.delete(e.code);
@@ -126,11 +133,11 @@ export class PedalController {
     }
 
     // Progressive keyboard analog ramp
-    const gasKey = this.keys.has('KeyW') || this.keys.has('ArrowUp') || this.keys.has('Space');
+    const gasKey = GAS_KEYS.some((code) => this.keys.has(code));
     const brakeKey = this.keys.has('KeyS') || this.keys.has('ArrowDown');
     const clutchKey = this.keys.has('KeyC') || this.keys.has('ShiftLeft');
 
-    if (this.activeDrag !== 'throttle') {
+    if (this.pointers.throttle === null) {
       if (gasKey) {
         this.values.throttle = Math.min(1, this.values.throttle + dt * 5.2);
       } else if (!this.holdThrottle) {
@@ -138,7 +145,7 @@ export class PedalController {
       }
     }
 
-    if (this.activeDrag !== 'brake') {
+    if (this.pointers.brake === null) {
       if (brakeKey) {
         this.values.brake = Math.min(1, this.values.brake + dt * 5.0);
       } else {
@@ -146,7 +153,7 @@ export class PedalController {
       }
     }
 
-    if (this.activeDrag !== 'clutch') {
+    if (this.pointers.clutch === null) {
       if (clutchKey) {
         this.values.clutch = Math.min(1, this.values.clutch + dt * 5.5);
       } else {
@@ -181,7 +188,10 @@ export class PedalController {
     this.values.brake = 0;
     this.values.throttle = 0;
     this.holdThrottle = false;
-    this.activeDrag = null;
+    for (const [name, el] of Object.entries(this.els)) {
+      this.pointers[name] = null;
+      el?.classList.remove('active');
+    }
     if (this.holdToggleEl) this.holdToggleEl.checked = false;
     this._renderPedalUI('clutch', 0);
     this._renderPedalUI('brake', 0);

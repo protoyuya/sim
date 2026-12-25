@@ -365,7 +365,7 @@ export class InstrumentCluster {
       ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('PRESS IGNITION / AUDIO START TO MONITOR EXHAUST SPECTRUM', w / 2, h / 2);
+      ctx.fillText('START THE ENGINE TO SEE ITS SOUND', w / 2, h / 2);
       return;
     }
 

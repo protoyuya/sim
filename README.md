@@ -55,6 +55,11 @@ npm test
 ```
 Needs Node 20 or newer and no install. It starts and drives every car, compares its power with the real one, and checks the gearbox, the ECU settings and the driving keys. It takes about a minute.
 
+```bash
+npm run test:page
+```
+Opens the page in Chromium and checks touch, failed loads, the start button and scrolling. It needs [Playwright](https://playwright.dev/docs/intro) (`npm install --no-save playwright && npx playwright install chromium`).
+
 ## Open-Source Asset Credits & Licenses
 - `wasm-engine/gas-sim/`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
 - `assets/audio/exhaust-echo.wav`: from `minimal_muffling_01.wav` in [engine-sim](https://github.com/ange-yaghi/engine-sim) by Ange Yaghi, trimmed and resampled (**MIT License**, see `assets/audio/LICENSE.engine-sim`).

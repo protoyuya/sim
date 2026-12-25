@@ -36,6 +36,9 @@ const dynoGraph = new DynoGraphView(document.getElementById('dynoCanvas'));
 // UI Elements
 const ignitionBtn = document.getElementById('ignitionBtn');
 const ignitionLabel = document.getElementById('ignitionLabel');
+const loadError = document.getElementById('loadError');
+const loadErrorText = document.getElementById('loadErrorText');
+const loadRetryBtn = document.getElementById('loadRetryBtn');
 const blipBtn = document.getElementById('blipBtn');
 const demoPullBtn = document.getElementById('demoPullBtn');
 const resetBtn = document.getElementById('resetBtn');
@@ -103,7 +106,9 @@ const shiftDownBtn = document.getElementById('shiftDownBtn');
 const autoClutchToggle = document.getElementById('autoClutchToggle');
 const autoBlipToggle = document.getElementById('autoBlipToggle');
 
+let engineWanted = false; // the user has tried to start it
 let audioStarted = false;
+let pausedFrames = 0;
 let blipTimer = 0;
 
 function saveSettings() {
@@ -161,21 +166,9 @@ function loadSettings() {
       cluster.unit = data.unit;
       unitToggleBtn.textContent = data.unit === 'mph' ? 'MPH' : 'KM/H';
     }
-    if (typeof data.afr === 'number') {
-      physics.combustion.targetAfr = data.afr;
-      afrSlider.value = String(data.afr);
-      afrVal.textContent = `${data.afr.toFixed(1)} : 1`;
-    }
-    if (typeof data.autoTiming === 'boolean') {
-      physics.combustion.autoTiming = data.autoTiming;
-      autoTimingToggle.checked = data.autoTiming;
-      timingSlider.disabled = data.autoTiming;
-    }
-    if (typeof data.manualTimingDeg === 'number') {
-      physics.combustion.manualTimingDeg = data.manualTimingDeg;
-      timingSlider.value = String(data.manualTimingDeg);
-      timingVal.textContent = physics.combustion.autoTiming ? 'AUTO' : `${data.manualTimingDeg}° BTDC`;
-    }
+    if (typeof data.afr === 'number') physics.combustion.targetAfr = data.afr;
+    if (typeof data.autoTiming === 'boolean') physics.combustion.autoTiming = data.autoTiming;
+    if (typeof data.manualTimingDeg === 'number') physics.combustion.manualTimingDeg = data.manualTimingDeg;
     if (typeof data.cutawaySpeed === 'number') {
       cutaway.setVisualScale(data.cutawaySpeed);
       cutawaySpeedSelect.value = String(data.cutawaySpeed);
@@ -183,31 +176,81 @@ function loadSettings() {
   } catch (_) {}
 }
 
+// The first call also starts the engine, because its ignition is already on. False if it could not load.
 async function ensureAudioStarted() {
-  if (!audioStarted) {
-    try {
-      await sound.init();
-      audioStarted = true;
-    } catch (err) {
-      console.error('Audio init failed:', err);
-    }
-  } else if (sound.ctx && sound.ctx.state === 'suspended') {
-    await sound.ctx.resume();
+  engineWanted = true;
+  try {
+    await sound.init();
+    audioStarted = true;
+    return true;
+  } catch (err) {
+    console.error('The engine could not start:', err);
+    return false;
   }
 }
 
+function startEngine() {
+  physics.setIgnition(true);
+  return ensureAudioStarted();
+}
+
 const IGNITION_LABELS = {
-  off: 'IGNITION OFF',
-  loading: 'STARTING...',
+  off: 'START ENGINE',
+  loading: 'LOADING...',
   cranking: 'STARTING...',
-  running: 'ENGINE ON',
+  running: 'STOP ENGINE',
 };
 
+const LOAD_ERRORS = {
+  load: 'The engine could not load. Check your connection and try again.',
+  unsupported: 'This browser cannot run the engine. Please use a current version of Chrome, Edge, Firefox or Safari.',
+  paused: 'Your browser paused the sound.',
+};
+
+function setText(el, text) {
+  if (el.textContent !== text) el.textContent = text;
+}
+
 function updateIgnitionUI() {
-  const label = !audioStarted && physics.status === 'off' ? 'START ENGINE' : IGNITION_LABELS[physics.status];
-  if (ignitionLabel.textContent === label) return;
-  ignitionLabel.textContent = label;
+  setText(ignitionLabel, IGNITION_LABELS[physics.status]);
   ignitionBtn.classList.toggle('running', physics.status === 'running');
+
+  // A short pause is normal, when the sound starts or the tab comes back
+  pausedFrames = audioStarted && sound.paused ? pausedFrames + 1 : 0;
+  const problem = engineWanted ? sound.failed || (pausedFrames > 30 && 'paused') : null;
+  loadError.hidden = !problem;
+  if (!problem) return;
+  setText(loadErrorText, LOAD_ERRORS[problem]);
+  setText(loadRetryBtn, problem === 'paused' ? 'Resume sound' : 'Try again');
+  loadRetryBtn.hidden = problem === 'unsupported';
+}
+
+function stopPull() {
+  physics.stopDemoPull();
+  updatePullButton();
+}
+
+function updatePullButton() {
+  demoPullBtn.classList.toggle('active', physics.demoPullActive);
+  setText(demoPullBtn, physics.demoPullActive ? 'Stop Pull' : 'Dyno Pull 1→4');
+}
+
+// The driver changing gear takes over from an automatic pull.
+function driverShift(shift) {
+  ensureAudioStarted();
+  if (physics.demoPullActive) stopPull();
+  shift();
+}
+
+// Acts as soon as a finger lands. Browsers send no click for a second finger, so with a thumb on the gas
+// a click would never come. A click without a pointer comes from the keyboard or a screen reader.
+function onPress(btn, action) {
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button === 0) action();
+  });
+  btn.addEventListener('click', (e) => {
+    if (e.detail === 0) action();
+  });
 }
 
 const pedals = new PedalController({
@@ -215,13 +258,10 @@ const pedals = new PedalController({
   brakeEl: document.getElementById('brakePedal'),
   throttleEl: document.getElementById('throttlePedal'),
   holdToggleEl: document.getElementById('holdThrottleToggle'),
-  onUserInteract: () => {
-    ensureAudioStarted();
-    if (physics.demoPullActive) {
-      physics.stopDemoPull();
-      demoPullBtn.classList.remove('active');
-      demoPullBtn.textContent = 'Dyno Pull 1→4';
-    }
+  onUserInteract: (pedal) => {
+    if (pedal === 'throttle') startEngine();
+    else ensureAudioStarted();
+    if (physics.demoPullActive) stopPull();
   },
 });
 
@@ -307,10 +347,7 @@ function populateGearButtons() {
     } else {
       btn.textContent = g === -1 ? 'R' : 'N';
     }
-    btn.addEventListener('click', () => {
-      ensureAudioStarted();
-      physics.requestShift(g);
-    });
+    onPress(btn, () => driverShift(() => physics.requestShift(g)));
     gearButtonsEl.appendChild(btn);
   }
 }
@@ -322,6 +359,16 @@ function updateActiveGearUI() {
     btn.classList.toggle('active', g === physics.gear && g !== -1);
     btn.classList.toggle('active-rev', g === physics.gear && g === -1);
   }
+}
+
+function syncTuningUI() {
+  const { targetAfr, autoTiming, manualTimingDeg } = physics.combustion;
+  afrSlider.value = String(targetAfr);
+  afrVal.textContent = `${targetAfr.toFixed(1)} : 1`;
+  autoTimingToggle.checked = autoTiming;
+  timingSlider.disabled = autoTiming;
+  timingSlider.value = String(manualTimingDeg);
+  timingVal.textContent = autoTiming ? 'AUTO' : `${manualTimingDeg}° BTDC`;
 }
 
 function syncUIWithConfig() {
@@ -373,6 +420,7 @@ function syncUIWithConfig() {
   populateGearButtons();
   updateActiveGearUI();
   syncListenerUI();
+  syncTuningUI();
 
   activeBuildSummary.textContent =
     `${physics.engine.name} • ${physics.crank ? `${physics.crank.name} • ` : ''}${physics.intake.name} • ${physics.muffler.name} • ${physics.transmission.name.split(' ')[0]}`;
@@ -463,29 +511,22 @@ function initControls() {
   });
 
   afrSlider.addEventListener('input', () => {
-    const val = Number(afrSlider.value);
-    physics.combustion.targetAfr = val;
-    afrVal.textContent = `${val.toFixed(1)} : 1`;
+    physics.combustion.targetAfr = Number(afrSlider.value);
+    syncTuningUI();
     sound.applyConfig(physics);
     saveSettings();
   });
 
   autoTimingToggle.addEventListener('change', () => {
     physics.combustion.autoTiming = autoTimingToggle.checked;
-    timingSlider.disabled = autoTimingToggle.checked;
-    timingVal.textContent = autoTimingToggle.checked
-      ? 'AUTO'
-      : `${physics.combustion.manualTimingDeg}° BTDC`;
+    syncTuningUI();
     sound.applyConfig(physics);
     saveSettings();
   });
 
   timingSlider.addEventListener('input', () => {
-    const deg = Number(timingSlider.value);
-    physics.combustion.manualTimingDeg = deg;
-    if (!physics.combustion.autoTiming) {
-      timingVal.textContent = `${deg}° BTDC`;
-    }
+    physics.combustion.manualTimingDeg = Number(timingSlider.value);
+    syncTuningUI();
     sound.applyConfig(physics);
     saveSettings();
   });
@@ -500,38 +541,31 @@ function initControls() {
   });
 
   // Top bar actions
-  ignitionBtn.addEventListener('click', async () => {
-    if (!audioStarted) {
-      await ensureAudioStarted();
-    } else {
-      physics.running = !physics.running;
-    }
+  ignitionBtn.addEventListener('click', () => {
+    if (physics.status === 'off' || sound.paused) startEngine();
+    else physics.setIgnition(false);
+  });
+  loadRetryBtn.addEventListener('click', ensureAudioStarted);
+  // Browsers can refuse sound while a finger is still down, so ask again when it lifts
+  window.addEventListener('pointerup', () => {
+    if (engineWanted && !sound.failed && (!audioStarted || sound.paused)) ensureAudioStarted();
   });
 
   blipBtn.addEventListener('click', async () => {
-    await ensureAudioStarted();
-    blipTimer = 0.24;
+    if (await startEngine()) blipTimer = 0.24;
   });
 
   demoPullBtn.addEventListener('click', async () => {
-    await ensureAudioStarted();
-    if (physics.demoPullActive) {
-      physics.stopDemoPull();
-      demoPullBtn.classList.remove('active');
-      demoPullBtn.textContent = 'Dyno Pull 1→4';
-    } else {
-      physics.startDemoPull();
-      demoPullBtn.classList.add('active');
-      demoPullBtn.textContent = 'Stop Pull';
-    }
+    if (physics.demoPullActive) stopPull();
+    else if (await startEngine()) physics.startDemoPull();
+    updatePullButton();
   });
 
   resetBtn.addEventListener('click', () => {
     blipTimer = 0;
     pedals.reset();
     physics.reset();
-    demoPullBtn.classList.remove('active');
-    demoPullBtn.textContent = 'Dyno Pull 1→4';
+    updatePullButton();
     updateActiveGearUI();
   });
 
@@ -555,14 +589,8 @@ function initControls() {
   });
 
   // Shifter buttons
-  shiftUpBtn.addEventListener('click', () => {
-    ensureAudioStarted();
-    physics.shiftUp();
-  });
-  shiftDownBtn.addEventListener('click', () => {
-    ensureAudioStarted();
-    physics.shiftDown();
-  });
+  onPress(shiftUpBtn, () => driverShift(() => physics.shiftUp()));
+  onPress(shiftDownBtn, () => driverShift(() => physics.shiftDown()));
 
   releaseFocusAfterPointerChange();
 
@@ -571,22 +599,17 @@ function initControls() {
     if (e.repeat || !isDrivingKey(e)) return;
 
     if (e.code === 'KeyE' || e.code === 'ArrowRight') {
-      ensureAudioStarted();
-      physics.shiftUp();
+      driverShift(() => physics.shiftUp());
     } else if (e.code === 'KeyQ' || e.code === 'ArrowLeft') {
-      ensureAudioStarted();
-      physics.shiftDown();
+      driverShift(() => physics.shiftDown());
     } else if (e.code === 'KeyN' || e.code === 'Digit0') {
-      ensureAudioStarted();
-      physics.requestShift(0);
+      driverShift(() => physics.requestShift(0));
     } else if (e.code === 'KeyR') {
-      ensureAudioStarted();
-      physics.requestShift(-1);
+      driverShift(() => physics.requestShift(-1));
     } else if (e.code.startsWith('Digit')) {
       const g = Number(e.code.replace('Digit', ''));
       if (g >= 1 && g <= physics.getMaxGear()) {
-        ensureAudioStarted();
-        physics.requestShift(g);
+        driverShift(() => physics.requestShift(g));
       }
     }
   });
@@ -633,10 +656,7 @@ function frame(now) {
 
   physics.step(dt);
 
-  if (!physics.demoPullActive && demoPullBtn.classList.contains('active')) {
-    demoPullBtn.classList.remove('active');
-    demoPullBtn.textContent = 'Dyno Pull 1→4';
-  }
+  updatePullButton(); // a pull also ends by itself
 
   sound.update(physics);
   cluster.render(physics, sound.analyser);
