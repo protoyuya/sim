@@ -745,7 +745,7 @@ private:
         if (A <= 1e-9) { c.Ux = 0; return; }
         double Up;
         const double Pp = PATM + 2 * h.pipe.outB + h.pipe.Z * (h.Ulast - c.Ux);
-        if (Pp > c.P) A *= 0.2;                                          // the valve is a worse nozzle backwards
+        if (Pp > c.P) A *= 0.3;                                          // the valve is a worse nozzle backwards
         const double md = valveFlow(c.P, c.T, c.V, Pp, h.heat.gas, h.pipe.Z, A, Up, PATM);
         h.mass += md * DT; h.energy += md * DT * (md > 0 ? c.T : h.hot);
         moveMass(c, md, h.heat.gas, 0);
