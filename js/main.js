@@ -1,5 +1,6 @@
 import {
   ENGINES,
+  CRANKS,
   INTAKES,
   EXHAUST_HEADERS,
   EXHAUST_MIDPIPES,
@@ -48,6 +49,9 @@ const shiftLeds = Array.from(document.querySelectorAll('#shiftLights .shift-led'
 const enginePresetGrid = document.getElementById('enginePresetGrid');
 const engineRedlineBadge = document.getElementById('engineRedlineBadge');
 const engineDesc = document.getElementById('engineDesc');
+const crankField = document.getElementById('crankField');
+const crankSelect = document.getElementById('crankSelect');
+const crankDesc = document.getElementById('crankDesc');
 
 // Listening Position Elements
 const listenerBadge = document.getElementById('listenerBadge');
@@ -130,6 +134,7 @@ function loadSettings() {
       }
       // Older settings hold the tuned parts that cars used to start with, not a choice, so those stay stock
       const parts = data.stockDefaults ? data.config : {};
+      if (physics.engine.cranks?.includes(parts.crankId)) physics.config.crankId = parts.crankId;
       if (parts.intakeId && INTAKES[parts.intakeId]) physics.config.intakeId = parts.intakeId;
       if (parts.headersId && EXHAUST_HEADERS[parts.headersId]) physics.config.headersId = parts.headersId;
       if (parts.midpipeId && EXHAUST_MIDPIPES[parts.midpipeId]) physics.config.midpipeId = parts.midpipeId;
@@ -330,6 +335,13 @@ function syncUIWithConfig() {
   engineDesc.textContent = physics.engine.description;
 
   // Selects
+  crankField.hidden = !physics.crank;
+  if (physics.crank) {
+    populateSelect(crankSelect, physics.engine.cranks.map((id) => CRANKS[id]));
+    crankSelect.value = cfg.crankId;
+    crankDesc.textContent = physics.crank.description;
+  }
+
   intakeSelect.value = cfg.intakeId;
   intakeDesc.textContent = physics.intake.description;
 
@@ -363,7 +375,7 @@ function syncUIWithConfig() {
   syncListenerUI();
 
   activeBuildSummary.textContent =
-    `${physics.engine.name} • ${physics.intake.name} • ${physics.muffler.name} • ${physics.transmission.name.split(' ')[0]}`;
+    `${physics.engine.name} • ${physics.crank ? `${physics.crank.name} • ` : ''}${physics.intake.name} • ${physics.muffler.name} • ${physics.transmission.name.split(' ')[0]}`;
 }
 
 function initControls() {
@@ -383,6 +395,12 @@ function initControls() {
   ).join('');
 
   // Component swap listeners (hot-swappable while running!)
+  crankSelect.addEventListener('change', () => {
+    physics.config.crankId = crankSelect.value;
+    syncUIWithConfig();
+    sound.applyConfig(physics);
+    saveSettings();
+  });
   intakeSelect.addEventListener('change', () => {
     physics.config.intakeId = intakeSelect.value;
     syncUIWithConfig();

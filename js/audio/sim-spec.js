@@ -31,6 +31,7 @@ const F1 = {
 const DRIVER_KG = 80;
 const EVEN_BANKS = [0, 1];
 // 1-5-4-8-6-3-7-2 on a cross-plane crank: each bank fires unevenly, and that is the V8 burble.
+// The LS3 fires 1-8-7-2-6-5-4-3, which comes to the same pattern of sides.
 const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
 const TUNING = {
@@ -44,6 +45,11 @@ const TUNING = {
     breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
   coyote_v8: { ...ROAD, direct: true, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
     breath: 1.08, runner: 0.42, ivo: 329, evc: 390, ivc: 595, heat: 0.99, camPhase: 34 },
+  // The cam timing starts from the factory cam: 204/211 degrees at 0.050 in lift, lobes about 117 apart, no phaser.
+  // How much a flat-plane crank saves is an estimate: it needs no heavy counterweights.
+  ls3_v8: { ...ROAD, inertia: 0.25, evo: 114, burnVar: 0.05, pipeMm: 60, steep: 0.9, block: [800, 1750, 3300],
+    breath: 0.94, runner: 0.36, ivo: 348, evc: 379, ivc: 599, heat: 0.97, friction: 0.84, plenum: 8.2,
+    cranks: { cross_plane: { banks: CROSS_PLANE }, flat_plane: { banks: EVEN_BANKS, inertia: 0.22 } } },
   rotary_13b: {
     ...ROAD, switchRpm: 4500, shaftHz: 2600, inertia: 0.13, rotary: true, banks: [0], evo: 112, burnVar: 0.08, burnDur: 66,
     pipeMm: 76, steep: 1.4, boreStroke: 1, headerMm: 50, headerLen: 0.58,
@@ -98,6 +104,7 @@ const LAYOUT = {
   gt3_flat6: { m: 1.2, litres: 10, valveRpm: 4000 },
   jz2_gte: { m: 3.5, litres: 22, turns: true },
   coyote_v8: { m: 3.8, litres: 12, turns: true },
+  ls3_v8: { m: 3.5, litres: 14, turns: true },
   rotary_13b: { m: 3.3, litres: 24, turns: true },
   ferrari_f136: { m: 1.3, litres: 10, valveRpm: 4000 },
   lexus_lfa_v10: { m: 3.3, litres: 12, valveRpm: 3000 },
@@ -190,7 +197,7 @@ export function headerSize({ engine, headers }) {
 export function buildSimSpec(physics) {
   const eng = physics.engine;
   const { intake, headers, midpipe, muffler, transmission, config } = physics;
-  const tune = TUNING[eng.id];
+  const tune = { ...TUNING[eng.id], ...TUNING[eng.id].cranks?.[config.crankId] };
   const litres = parseFloat(eng.displacement);
   const turbo = intake.forcedInduction === 'turbo';
   const cast = headers.id === 'cast';
