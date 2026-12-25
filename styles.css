@@ -1114,6 +1114,9 @@ kbd {
       :is(#blipBtn, #demoPullBtn) {
         flex-basis: 40%;
       }
+      #carBtn {
+        flex-basis: 120px;
+      }
     }
   }
   .volume-group {
