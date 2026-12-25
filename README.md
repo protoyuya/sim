@@ -27,6 +27,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
 - **Seven listening positions**: engine bay, driver's seat, right behind the exhaust, far behind trackside, and standing 3 m behind, beside or in front of the car.
 - **Live 4-Stroke Combustion View**:
   - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.
+- **Trackside flyby**: the chosen car, with the parts that are fitted, passes 8 m in front of you at full throttle. The sound takes as long to reach you as in reality, and that is what makes the pitch drop. It swings from the nose of the car to the tailpipes, bounces off the asphalt, and loses its highs with distance. It fades by a fifth less in decibels than in reality, so that speakers can play it.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)
@@ -36,10 +37,12 @@ https://protoyuya.github.io/sim/
 - `wasm-engine/gas-sim/`: the simulation, adapted from [Firing Order](https://github.com/Meenic/firing-order). `gas_sim.hpp` is the engine and the microphones, `drivetrain.hpp` the clutch, gearbox, tyres and car. Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
 - `js/audio/sim-spec.js`: turns a car and its parts into the simulation's numbers. Tune the cars there. Cam timing, pipe sizes and friction are estimates, fitted to the quoted power and torque.
 - `js/audio/sound-engine.js` runs the simulation on the sound thread (`sim-worklet.js`) and measures each new build in the background (`dyno-worker.js`).
+- `wasm-engine/gas-sim/flyby.hpp` is the listener beside the track, and `js/flyby.js` picks each car's speed and gear for it. Where the engine and tailpipes sit in each car is an estimate.
 - `js/physics.js` holds the pedals, the chosen parts, and what the simulation reports back to the page.
 - Render the sound to a file without a browser (Node 22 or later):
   ```bash
   node tools/render_audio.mjs --engine s54 --out s54.wav
+  node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
   node tools/render_audio.mjs --engine coyote_v8 --muffler straight --listener driver_seat --echo 0
   ```
 

@@ -80,6 +80,13 @@ public:
         *this = Drivetrain(); spec = s; idle = i; red = r; inertia = in; peakTorque = p;
     }
 
+    // Already under way in this gear, foot down.
+    void rollIn(double speed, int inGear) {
+        reset();
+        gear = std::max(1, std::min(spec.gears, inGear)); vel = wheel = speed; pedal = 1; locked = true;
+        lastOmega = speed * ratio(gear);
+    }
+
     // Works the pedals, clutch and lever for one step.
     void drive(const Controls& c, double omega, bool running) {
         pedal       = travel(pedal, c.throttle, 0.16, 0.09);

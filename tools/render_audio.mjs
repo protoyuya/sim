@@ -1,6 +1,7 @@
 // Renders the car's sound to a WAV file without a browser, with the same simulation as the page.
 //   node tools/render_audio.mjs --engine s54 --listener behind_car --out s54.wav
 //   node tools/render_audio.mjs --engine ls3_v8 --crank flat_plane --out corvette-flat.wav
+//   node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
 //   node tools/render_audio.mjs --engine s54 --echo 0        (without the recorded exhaust echo)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -8,7 +9,9 @@ import { CarRig } from './car-rig.mjs';
 import { ECHO_MIX, normalizeEcho } from '../js/audio/sound-engine.js';
 
 const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener', 'crank'];
-const { values: args } = parseArgs({ options: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
+const { values: args } = parseArgs({
+  options: { ...Object.fromEntries(names.map((n) => [n, { type: 'string' }])), flyby: { type: 'boolean' } },
+});
 const RATE = 48000;
 const engineId = args.engine || 's54';
 const parts = {};
@@ -16,20 +19,30 @@ for (const name of ['crank', 'intake', 'headers', 'midpipe', 'muffler', 'listene
   if (args[name]) parts[`${name}Id`] = args[name];
 }
 
-// Start, idle, three blips, then the launch and pull through the gears of the page's "Dyno Pull" button.
 const rig = new CarRig(engineId, parts);
 const { physics } = rig;
 rig.sound = [];
-rig.run(3.5);
-for (const hold of [0.2, 0.25, 0.4]) {
-  rig.run(hold, () => { physics.throttle = 0.9; });
-  physics.throttle = 0;
-  rig.run(1.3);
+rig.run(args.flyby ? 0.1 : 3.5);
+if (args.flyby) {
+  rig.sound = [];
+  physics.startFlyby();
+  while (physics.flybyPhase) rig.frame();
+} else {
+  startAndPull();
 }
-rig.run(1);
-physics.startDemoPull();
-const seconds = Number(args.seconds || 32);
-while (rig.time < seconds) rig.frame();
+
+// Idle, three blips, then the launch and pull through the gears of the page's "Dyno Pull" button.
+function startAndPull() {
+  for (const hold of [0.2, 0.25, 0.4]) {
+    rig.run(hold, () => { physics.throttle = 0.9; });
+    physics.throttle = 0;
+    rig.run(1.3);
+  }
+  rig.run(1);
+  physics.startDemoPull();
+  const seconds = Number(args.seconds || 32);
+  while (rig.time < seconds) rig.frame();
+}
 
 const length = rig.sound.reduce((n, block) => n + block.length / 2, 0);
 const channels = [new Float64Array(length), new Float64Array(length)];
@@ -41,7 +54,7 @@ for (const block of rig.sound) {
   }
 }
 
-const echoMix = Number(args.echo ?? ECHO_MIX[physics.config.listenerId]);
+const echoMix = Number(args.echo ?? ECHO_MIX[args.flyby ? 'flyby' : physics.config.listenerId]);
 if (echoMix > 0) {
   const file = readFileSync(new URL('../assets/audio/exhaust-echo.wav', import.meta.url));
   const samples = new Int16Array(file.buffer.slice(file.byteOffset + 44, file.byteOffset + file.length));
