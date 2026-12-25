@@ -225,7 +225,7 @@ export class DrivetrainPhysics {
     const ratio = Math.abs(this.getGearRatio(gear));
     if (ratio <= 0) return 0;
     const wheelRpm = this.engine.redlineRpm / (ratio * this.config.finalDrive);
-    const speedMps = (wheelRpm / 60) * (2 * Math.PI * WHEEL_RADIUS_M);
+    const speedMps = (wheelRpm / 60) * (2 * Math.PI * (this.engine.wheelRadiusM || WHEEL_RADIUS_M));
     return unit === 'kmh' ? speedMps * 3.6 : speedMps * MPH;
   }
 
