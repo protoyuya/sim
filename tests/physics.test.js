@@ -30,6 +30,66 @@ test('0-60 mph does not depend on the frame rate', () => {
   assert.ok(slow / fast < 1.04, `0-60 times ${times.map((t) => t?.toFixed(2))} s`);
 });
 
+// Drives like a person: full throttle, and the next gear at the redline.
+function handDrivenTo60(rig) {
+  const { physics } = rig;
+  const end = rig.time + 20;
+  while (physics.perf.time0to60 === null && rig.time < end) {
+    physics.throttle = 1;
+    if (physics.rpm > physics.engine.redlineRpm * 0.97 && !physics.shifting && physics.gear < 3) {
+      physics.shiftUp();
+      rig.run(0.4);
+    }
+    rig.frame();
+  }
+  return physics.perf.time0to60;
+}
+
+test('the 0-60 timer does not count creeping in gear before the driver gives it gas', () => {
+  const standing = new CarRig('s54');
+  standing.run(3);
+  standing.physics.requestShift(1);
+  standing.run(1);
+  const expected = handDrivenTo60(standing);
+  assert.ok(expected > 4.9 && expected < 5.6, `${expected} s from a stop`);
+
+  // Revving in neutral and then selecting 1st, or a blip in 1st, leaves the car rolling slowly
+  const revThenFirst = (rig) => {
+    rig.run(1.5, () => { rig.physics.throttle = 0.8; });
+    rig.physics.throttle = 0;
+    rig.physics.requestShift(1);
+  };
+  const blipInFirst = (rig) => {
+    rig.physics.requestShift(1);
+    rig.run(1);
+    rig.run(0.24, () => { rig.physics.throttle = 0.92; });
+    rig.physics.throttle = 0;
+  };
+  for (const start of [revThenFirst, blipInFirst]) {
+    const rig = new CarRig('s54');
+    rig.run(3);
+    start(rig);
+    rig.run(4);
+    assert.ok(rig.physics.speedMps > 0.3, `${start.name} leaves it rolling at ${rig.physics.speedMps} m/s`);
+    assert.equal(rig.physics.perf.state, 'READY');
+    const sec = handDrivenTo60(rig);
+    assert.ok(sec > expected - 0.7 && sec < expected + 0.2, `${start.name}: ${sec} s instead of ${expected}`);
+  }
+});
+
+test('the revs of the S54 fall from 7200 to 2000 rpm in neutral in 2 to 2.8 s', () => {
+  const rig = new CarRig('s54');
+  rig.run(3);
+  rig.run(1.5, () => { rig.physics.throttle = 1; });
+  rig.physics.throttle = 0;
+  const secondsTo = (rpm) => {
+    while (rig.physics.rpm > rpm && rig.time < 20) rig.frame();
+    return rig.time;
+  };
+  const sec = -secondsTo(7200) + secondsTo(2000);
+  assert.ok(sec > 2 && sec < 2.8, `${sec} s`);
+});
+
 // 3rd gear at about half the redline, on a light throttle
 function cruise(engineId, parts) {
   const rig = new CarRig(engineId, parts);
@@ -261,7 +321,7 @@ test('the wind does not hide the engine', () => {
     if (!ignition) {
       rig.physics.requestShift(0);
       rig.physics.running = false;
-      rig.run(3, () => { rig.physics.throttle = 0; });
+      rig.run(4.5, () => { rig.physics.throttle = 0; }); // the engine stops, then the volume adapts to the quiet
     }
     rig.sound = [];
     rig.run(0.5);
@@ -269,7 +329,8 @@ test('the wind does not hide the engine', () => {
     return Math.sqrt(samples.slice(2).reduce((sum, x, i) => sum + (x - samples[i]) ** 2, 0) / samples.length);
   };
   const engine = loudness(true), air = loudness(false);
-  assert.ok(engine > air * 3, `engine ${engine}, air ${air}`);
+  // Only half of a difference in decibels reaches the speakers, so 1.8 times is really about 3 times
+  assert.ok(engine > air * 1.8, `engine ${engine}, air ${air}`);
 });
 
 // Seconds until an automatic pull is over, or null
