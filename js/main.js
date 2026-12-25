@@ -13,10 +13,11 @@ import {
 import { DrivetrainPhysics } from './physics.js';
 import { SoundEngine } from './audio/sound-engine.js';
 import { headerSize } from './audio/sim-spec.js';
-import { InstrumentCluster } from './ui/gauges.js';
+import { InstrumentCluster, isShown } from './ui/gauges.js';
 import { PedalController } from './ui/pedals.js';
 import { isDrivingKey, releaseFocusAfterPointerChange } from './ui/keyboard.js';
 import { EngineCutawayView } from './ui/engine-cutaway.js';
+import { PHONE, initTabs, showTab, keepSlidersWhileScrolling } from './ui/phone-view.js';
 import { DynoGraphView } from './ui/dyno-graph.js';
 
 const STORAGE_KEY = 'dyno_engine_sim_settings_v2';
@@ -61,6 +62,13 @@ const crankDesc = document.getElementById('crankDesc');
 const listenerBadge = document.getElementById('listenerBadge');
 const listenerBtnRow = document.getElementById('listenerBtnRow');
 const listenerDesc = document.getElementById('listenerDesc');
+
+// Phone screen
+const carBtnName = document.getElementById('carBtnName');
+const startCover = document.getElementById('startCover');
+const listenerSelect = document.getElementById('listenerSelect');
+const shiftUpTo = document.getElementById('shiftUpTo');
+const shiftDownTo = document.getElementById('shiftDownTo');
 
 const intakeSelect = document.getElementById('intakeSelect');
 const intakeDesc = document.getElementById('intakeDesc');
@@ -215,6 +223,8 @@ function setText(el, text) {
 function updateIgnitionUI() {
   setText(ignitionLabel, IGNITION_LABELS[physics.status]);
   ignitionBtn.classList.toggle('running', physics.status === 'running');
+  startCover.hidden = physics.status === 'running';
+  setText(startCover, IGNITION_LABELS[physics.status]);
 
   // A short pause is normal, when the sound starts or the tab comes back
   pausedFrames = audioStarted && sound.paused ? pausedFrames + 1 : 0;
@@ -233,7 +243,7 @@ function stopPull() {
 
 function updatePullButton() {
   demoPullBtn.classList.toggle('active', physics.demoPullActive);
-  setText(demoPullBtn, physics.demoPullActive ? 'Stop Pull' : 'Dyno Pull 1→4');
+  setText(demoPullBtn, physics.demoPullActive ? 'Stop Pull' : 'Dyno Pull');
 }
 
 // The driver using a pedal or changing gear ends an automatic pull or flyby.
@@ -290,8 +300,8 @@ function populateEngineCards() {
     btn.dataset.engineId = eng.id;
     btn.innerHTML = `
       <div>
-        <span class="engine-card-title">${eng.name}</span>
-        <span class="engine-card-sub">${eng.subtitle}</span>
+        <span class="engine-card-title">${eng.carName}</span>
+        <span class="engine-card-sub">${eng.name}</span>
       </div>
       <span class="engine-card-rpm">${(eng.redlineRpm / 1000).toFixed(1)}k RPM</span>
     `;
@@ -301,6 +311,7 @@ function populateEngineCards() {
       syncUIWithConfig();
       sound.applyConfig(physics);
       saveSettings();
+      if (PHONE.matches) showTab('drive');
     });
     enginePresetGrid.appendChild(btn);
   }
@@ -324,13 +335,16 @@ function populateListenerButtons() {
     btn.textContent = pos.shortName;
     btn.addEventListener('click', () => setListenerPosition(pos.id));
     listenerBtnRow.appendChild(btn);
+    listenerSelect.add(new Option(pos.shortName.replace(/^\d+\. /, ''), pos.id));
   }
+  listenerSelect.addEventListener('change', () => setListenerPosition(listenerSelect.value));
 }
 
 function syncListenerUI() {
   const pos = physics.listener;
   listenerBadge.textContent = pos.name.toUpperCase();
   listenerDesc.textContent = pos.description;
+  listenerSelect.value = pos.id;
   for (const btn of listenerBtnRow.querySelectorAll('.listener-btn')) {
     btn.classList.toggle('active', btn.dataset.posId === pos.id);
   }
@@ -358,6 +372,8 @@ function populateGearButtons() {
   }
 }
 
+const gearName = (gear) => ({ '-1': 'reverse', 0: 'neutral' })[gear] || `gear ${gear}`;
+
 function updateActiveGearUI() {
   const btns = gearButtonsEl.querySelectorAll('.gear-btn');
   for (const btn of btns) {
@@ -365,6 +381,8 @@ function updateActiveGearUI() {
     btn.classList.toggle('active', g === physics.gear && g !== -1);
     btn.classList.toggle('active-rev', g === physics.gear && g === -1);
   }
+  setText(shiftUpTo, physics.gear < physics.getMaxGear() ? `to ${gearName(physics.gear + 1)}` : 'top gear');
+  setText(shiftDownTo, physics.gear > -1 ? `to ${gearName(physics.gear - 1)}` : '');
 }
 
 function syncTuningUI() {
@@ -422,6 +440,9 @@ function syncUIWithConfig() {
 
   autoClutchToggle.checked = cfg.autoClutch;
   autoBlipToggle.checked = cfg.autoBlip;
+
+  document.body.classList.toggle('manual-clutch', !cfg.autoClutch);
+  carBtnName.textContent = physics.engine.carName;
 
   populateGearButtons();
   updateActiveGearUI();
@@ -539,6 +560,7 @@ function initControls() {
 
   autoClutchToggle.addEventListener('change', () => {
     physics.config.autoClutch = autoClutchToggle.checked;
+    document.body.classList.toggle('manual-clutch', !autoClutchToggle.checked);
     saveSettings();
   });
   autoBlipToggle.addEventListener('change', () => {
@@ -547,6 +569,7 @@ function initControls() {
   });
 
   // Top bar actions
+  startCover.addEventListener('click', startEngine);
   ignitionBtn.addEventListener('click', () => {
     if (physics.status === 'off' || sound.paused) startEngine();
     else physics.setIgnition(false);
@@ -604,6 +627,8 @@ function initControls() {
   onPress(shiftDownBtn, () => driverShift(() => physics.shiftDown()));
 
   releaseFocusAfterPointerChange();
+  keepSlidersWhileScrolling();
+  initTabs();
 
   // Keyboard shifting shortcuts
   window.addEventListener('keydown', (e) => {
@@ -689,9 +714,10 @@ function frame(now) {
 
   updateFlybyUI();
   sound.update(physics);
+  cluster.speedInTach = PHONE.matches;
   cluster.render(physics, sound.analyser);
-  dynoGraph.render(physics);
-  cutaway.render(dt, physics);
+  if (isShown(dynoGraph.canvas)) dynoGraph.render(physics);
+  if (isShown(cutaway.canvas)) cutaway.render(dt, physics);
   updateIgnitionUI();
   updateShiftLights();
   updateActiveGearUI();

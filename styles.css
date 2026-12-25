@@ -27,6 +27,7 @@ body {
   font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   min-height: 100vh;
   line-height: 1.4;
+  -webkit-user-select: none;
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
@@ -202,6 +203,27 @@ body {
 
 [hidden] {
   display: none !important;
+}
+
+.phone-only {
+  display: none;
+}
+
+.hint-touch {
+  display: none;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  kbd,
+  .hint-mouse {
+    display: none;
+  }
+  .hint-touch {
+    display: inline;
+  }
+  input[type="range"] {
+    touch-action: pan-y;
+  }
 }
 
 /* Main Workspace Grid */
@@ -880,5 +902,367 @@ kbd {
   .gauges-row,
   .controls-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Phones: one screen to drive on, and tabs for the rest. js/ui/phone-view.js has the same condition. */
+@media (max-width: 640px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .phone-only {
+    display: revert;
+  }
+  .brand,
+  #blipBtn,
+  .gear-grid,
+  .pedals-hint,
+  .pedals-panel .panel-header > span,
+  .shifter-panel .btn-paddle kbd,
+  .gauge-card:has(#speedCanvas),
+  .listener-panel,
+  .grip {
+    display: none;
+  }
+  .btn,
+  .styled-select {
+    min-height: 44px;
+  }
+  .btn,
+  .gear-btn {
+    touch-action: manipulation;
+  }
+  .styled-select {
+    font-size: 16px; /* iPhones zoom in on anything smaller */
+  }
+  .toggle-chip {
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+  .toggle-chip input {
+    width: 20px;
+    height: 20px;
+  }
+  .listener-btn {
+    min-height: 44px;
+    font-size: 0.86rem;
+  }
+  .range-full,
+  .volume-group input[type="range"] {
+    height: 44px;
+  }
+  .component-desc,
+  .field-group label,
+  .ecu-slider-group label,
+  .engine-card-sub,
+  .engine-card-rpm,
+  .metric-label,
+  .perf-label {
+    font-size: 0.8rem;
+  }
+  .engine-card-title {
+    font-size: 0.95rem;
+  }
+
+  .app-shell {
+    padding: 8px max(8px, env(safe-area-inset-right)) calc(68px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: var(--surface);
+    border-top: 1px solid var(--border-hi);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tab-bar button {
+    height: 52px;
+    background: none;
+    border: 0;
+    border-top: 2px solid transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    touch-action: manipulation;
+  }
+  .tab-bar [aria-current] {
+    color: var(--text);
+    border-top-color: var(--accent);
+  }
+
+  #carBtn {
+    display: flex;
+    justify-content: space-between;
+    flex: 1;
+    min-width: 0;
+    font-size: 0.9rem;
+  }
+  #carBtnName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  #ignitionBtn {
+    justify-content: center;
+    letter-spacing: 0.02em;
+    padding: 7px 8px;
+    white-space: nowrap;
+  }
+  .load-error {
+    position: fixed;
+    inset: calc(60px + env(safe-area-inset-top)) 8px auto 8px;
+    z-index: 11;
+  }
+
+  /* Each tab shows its own panels */
+  body:not([data-view="car"]) [data-tab="car"],
+  body:not([data-view="tune"]) [data-tab="tune"],
+  body:not([data-view="data"]) [data-tab="data"],
+  body:not([data-view="drive"]) :is(.shift-lights, .gauges-row, .pedals-panel, .paddle-row, #startCover, #listenerSelect, #demoPullBtn, #flybyBtn),
+  body[data-view="drive"] :is(.shifter-panel > .panel-header, .assist-toggles),
+  body:not([data-view="tune"]) :is(#volumeSlider, #unitToggleBtn, #resetBtn),
+  body:is([data-view="car"], [data-view="data"]) .controls-row {
+    display: none;
+  }
+
+  body:not([data-view="drive"]) {
+    .top-bar {
+      position: sticky;
+      top: 0;
+      z-index: 9;
+      gap: 8px;
+      padding: 8px;
+    }
+    .top-actions,
+    .volume-group,
+    .workspace,
+    .cockpit-col,
+    .builder-col {
+      display: contents;
+    }
+    #volumeSlider {
+      order: 1;
+      flex: 1 1 45%;
+    }
+    :is(#unitToggleBtn, #resetBtn) {
+      order: 2;
+    }
+    /* The parts come before the switches and the engine tuning */
+    .controls-row {
+      order: 1;
+    }
+    .combustion-panel {
+      order: 2;
+    }
+  }
+  .volume-group {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  body[data-view="drive"] {
+    overflow: hidden;
+    overscroll-behavior: none;
+
+    .app-shell {
+      height: 100vh;
+      height: 100dvh;
+      max-width: none;
+      display: grid;
+      gap: 8px;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-rows: auto auto minmax(0, 1fr) auto auto minmax(110px, 25vh);
+      grid-template-areas:
+        "car car car car car mute mute start start start start start"
+        "lights lights lights lights lights lights lights lights lights lights lights lights"
+        "tach tach tach tach tach tach tach tach tach tach tach tach"
+        "listen listen listen listen listen listen hold hold hold hold hold hold"
+        "down down down down down down up up up up up up"
+        "brake brake brake brake brake gas gas gas gas gas gas gas";
+    }
+    &.manual-clutch .app-shell {
+      grid-template-areas:
+        "car car car car car mute mute start start start start start"
+        "lights lights lights lights lights lights lights lights lights lights lights lights"
+        "tach tach tach tach tach tach tach tach tach tach tach tach"
+        "listen listen listen listen listen listen hold hold hold hold hold hold"
+        "down down down down down down up up up up up up"
+        "clutch clutch clutch clutch brake brake brake brake gas gas gas gas";
+    }
+    &:not(.manual-clutch) #clutchPedal {
+      display: none;
+    }
+
+    /* The wrappers of the desktop layout step aside */
+    .top-bar,
+    .top-actions,
+    .workspace,
+    .cockpit-col,
+    .controls-row,
+    .gauges-row,
+    .shifter-panel,
+    .paddle-row,
+    .pedals-panel,
+    .pedals-panel .panel-header,
+    .pedal-box {
+      display: contents;
+    }
+    .builder-col {
+      display: none;
+    }
+
+    #carBtn { grid-area: car; }
+    .volume-group { grid-area: mute; }
+    #ignitionBtn { grid-area: start; }
+    .shift-lights { grid-area: lights; }
+    .gauge-card { grid-area: tach; }
+    #listenerSelect { grid-area: listen; }
+    .toggle-inline { grid-area: hold; }
+    #shiftDownBtn { grid-area: down; }
+    #shiftUpBtn { grid-area: up; }
+    #clutchPedal { grid-area: clutch; }
+    #brakePedal { grid-area: brake; }
+    #throttlePedal { grid-area: gas; }
+    #startCover {
+      grid-row: down-start / gas-end;
+      grid-column: 1 / -1;
+      z-index: 3;
+      justify-content: center;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0c0d0f;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+
+    #listenerSelect {
+      padding: 7px 4px 7px 8px;
+    }
+    #muteBtn {
+      width: 100%;
+      justify-content: center;
+    }
+    .shift-lights {
+      border: 0;
+      background: none;
+      padding: 0;
+    }
+    .shift-led {
+      flex: 1;
+      max-width: 28px;
+    }
+    .gauge-card {
+      position: relative;
+      aspect-ratio: auto;
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+    }
+    .gauge-card canvas {
+      position: absolute;
+      inset: 0;
+    }
+    /* In the corners that the round gauge leaves free */
+    #demoPullBtn,
+    #flybyBtn {
+      grid-area: tach;
+      align-self: end;
+      z-index: 2;
+      min-width: 72px;
+    }
+    #demoPullBtn {
+      justify-self: start;
+    }
+    #flybyBtn {
+      justify-self: end;
+    }
+    #demoPullBtn,
+    #flybyBtn,
+    .toggle-inline {
+      justify-content: center;
+      padding: 0 6px;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+    .toggle-inline {
+      background: var(--surface-2);
+      border: 1px solid var(--border-hi);
+      border-radius: 4px;
+      color: var(--text);
+    }
+    :is(#demoPullBtn, #flybyBtn):not(.active) {
+      background: var(--surface-2);
+      border-color: var(--border-hi);
+      color: var(--text);
+    }
+    .btn-paddle {
+      min-height: 52px;
+      padding: 6px;
+      gap: 0;
+    }
+    .shift-to {
+      color: var(--muted);
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+    .pedal-unit {
+      gap: 4px;
+      min-height: 0;
+    }
+    .pedal-track {
+      flex: 1;
+      height: auto;
+      min-height: 0;
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  body[data-view="drive"] {
+    .app-shell,
+    &.manual-clutch .app-shell {
+      gap: 6px 8px;
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    }
+    .app-shell {
+      grid-template-areas:
+        "car car car car mute mute start start start start start start"
+        "down down down lights lights lights lights lights lights up up up"
+        "down down down tach tach tach tach tach tach up up up"
+        "brake brake brake tach tach tach tach tach tach gas gas gas"
+        "brake brake brake listen listen listen hold hold hold gas gas gas";
+    }
+    &.manual-clutch .app-shell {
+      grid-template-areas:
+        "car car car car mute mute start start start start start start"
+        "down down down down lights lights lights lights up up up up"
+        "down down down down tach tach tach tach up up up up"
+        "clutch clutch brake brake tach tach tach tach gas gas gas gas"
+        "clutch clutch brake brake listen listen hold hold gas gas gas gas";
+    }
+    #startCover {
+      grid-row: down-start / gas-end;
+    }
+  }
+  .tab-bar button {
+    height: 40px;
+  }
+  .app-shell {
+    padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 360px) {
+  #carBtn,
+  #ignitionBtn {
+    padding: 7px;
+    font-size: 0.82rem;
+  }
+  .btn-ignition .led-dot {
+    display: none;
   }
 }

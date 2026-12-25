@@ -28,6 +28,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
 - **Live 4-Stroke Combustion View**:
   - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.
 - **Trackside flyby**: the chosen car, with the parts that are fitted, passes 8 m in front of you at full throttle. The sound takes as long to reach you as in reality, and that is what makes the pitch drop. It swings from the nose of the car to the tailpipes, bounces off the asphalt, and loses its highs with distance. It fades by a fifth less in decibels than in reality, so that speakers can play it.
+- **Phone screen**: gauge, shifters and pedals share one screen, upright or sideways, with tabs for the car, the parts and the measurements.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)

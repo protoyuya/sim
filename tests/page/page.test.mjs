@@ -68,13 +68,13 @@ test('with the engine off, Blip and Dyno Pull start it, and switching off ends a
   await waitForText(page, 'ignitionLabel', 'STOP ENGINE');
   assert.equal(await text(page, 'demoPullBtn'), 'Stop Pull');
   await page.locator('#ignitionBtn').click();
-  await waitForText(page, 'demoPullBtn', 'Dyno Pull 1→4');
+  await waitForText(page, 'demoPullBtn', 'Dyno Pull');
   await page.waitForFunction(() => document.querySelector('#throttlePedal .pedal-pct').textContent === '0%');
 
   await page.locator('#demoPullBtn').click();
   await waitForText(page, 'demoPullBtn', 'Stop Pull');
   await page.keyboard.press('KeyE');
-  await waitForText(page, 'demoPullBtn', 'Dyno Pull 1→4');
+  await waitForText(page, 'demoPullBtn', 'Dyno Pull');
 });
 
 test('changing gear or switching the engine off ends a flyby', async () => {
@@ -134,4 +134,75 @@ test('a sound the browser paused can be resumed', async () => {
   await page.locator('#loadRetryBtn').click();
   await page.waitForFunction(() => window.audio.state === 'running');
   await page.locator('#loadError').waitFor({ state: 'hidden' });
+});
+
+for (const device of ['iPhone 13', 'iPhone 13 landscape', 'iPhone SE', 'iPhone SE landscape']) {
+  test(`${device}: gauges, shifters and pedals share one screen`, async () => {
+    const { page } = await browser.open({ device });
+    await page.locator('#startCover').tap();
+    await page.locator('#startCover').waitFor({ state: 'hidden' });
+    const layout = () => page.evaluate(() => {
+      const boxes = Object.fromEntries(
+        ['tachCanvas', 'shiftLights', 'carBtn', 'muteBtn', 'ignitionBtn', 'listenerSelect', 'demoPullBtn', 'flybyBtn', 'shiftDownBtn', 'shiftUpBtn', 'clutchPedal', 'brakePedal', 'throttlePedal', 'tabBar']
+          .map((id) => [id, document.getElementById(id)])
+          .filter(([, el]) => el.offsetParent !== null || el.id === 'tabBar')
+          .map(([id, el]) => [id, el.getBoundingClientRect().toJSON()])
+      );
+      return { boxes, width: innerWidth, height: innerHeight, scroll: document.documentElement.scrollHeight };
+    });
+    for (const manual of [false, true]) {
+      if (manual) await page.evaluate(() => document.getElementById('autoClutchToggle').click());
+      const { boxes, width, height, scroll } = await layout();
+      assert.equal('clutchPedal' in boxes, manual);
+      assert.ok(scroll <= height, 'nothing to scroll');
+      const all = Object.entries(boxes);
+      for (const [id, box] of all) {
+        assert.ok(box.left >= 0 && box.top >= 0 && box.right <= width && box.bottom <= height, `${id} is on the screen`);
+        if (!['shiftLights', 'tabBar'].includes(id)) assert.ok(box.height >= 44, `${id} is ${box.height} px tall`);
+        for (const [other, b] of all) {
+          if ([id, other].includes('tachCanvas') && [id, other].some((x) => ['demoPullBtn', 'flybyBtn'].includes(x))) continue; // round gauge, free corners
+          const apart = id === other || box.right <= b.left + 1 || b.right <= box.left + 1 || box.bottom <= b.top + 1 || b.bottom <= box.top + 1;
+          assert.ok(apart, `${id} covers ${other}`);
+        }
+      }
+    }
+  });
+}
+
+test('phone tabs show one part of the page each, and choosing a car goes back to driving', async () => {
+  const { page } = await browser.open({ device: 'iPhone 13' });
+  const shown = { car: '#enginePresetGrid', tune: '#mufflerSelect', data: '#dynoCanvas', drive: '#throttlePedal' };
+  await page.locator('#startCover').tap();
+  await page.locator('#startCover').waitFor({ state: 'hidden' });
+  for (const [view, selector] of Object.entries(shown)) {
+    await page.locator(`#tabBar [data-view="${view}"]`).tap();
+    for (const other of Object.values(shown)) {
+      assert.equal(await page.locator(other).isVisible(), other === selector, `${other} on ${view}`);
+    }
+  }
+  await page.locator('#carBtn').tap();
+  await page.locator('.engine-card').nth(3).tap();
+  assert.ok(await page.locator('#throttlePedal').isVisible());
+  assert.equal(await text(page, 'carBtnName'), 'Toyota Supra');
+});
+
+test('swiping up past a slider scrolls the page and leaves the slider alone', async () => {
+  const { page } = await browser.open({ device: 'iPhone 13' });
+  await page.locator('#tabBar [data-view="tune"]').tap();
+  const slider = page.locator('#runnerLenSlider');
+  await slider.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  const box = await slider.boundingBox();
+  const from = await page.evaluate(() => scrollY);
+  const cdp = await page.context().newCDPSession(page);
+  const x = box.x + 40;
+  const y = box.y + box.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + i, y: y - i * 12 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForTimeout(100);
+  assert.ok((await page.evaluate(() => scrollY)) > from + 50, 'the page scrolled');
+  assert.equal(await slider.inputValue(), '100');
 });
