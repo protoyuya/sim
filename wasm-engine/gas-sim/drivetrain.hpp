@@ -6,13 +6,12 @@
 // that need it.
 #pragma once
 
-#include "blocks.hpp"
+#include "gearbox.hpp"
 
 namespace gas {
 
 constexpr double GRAVITY = 9.81;
 constexpr double AIR = 1.225;             // kg/m3
-constexpr int    MAX_GEARS = 8;
 
 struct CarSpec {
     int    gears = 6;
@@ -25,6 +24,7 @@ struct CarSpec {
     double efficiency = 0.90;             // crank to road
     double shiftTime = 0.22;              // s; under 0.1 = quick-shift
     bool   manual = true;                 // has a clutch pedal
+    GearTrain train;                      // the teeth inside, for the sound of a race gearbox
 };
 
 // What the driver does. The pedals are targets: a foot needs a moment to travel.
@@ -56,6 +56,8 @@ public:
     double shaftT = 0, drag = 0, downforce = 0, distance = 0;
     bool   shifting = false, locked = false, reversing = false;
 
+    // Nm for each rad/s between the crank and the gearbox, from the damper in the clutch
+    double clutchDamping() const { return shaftT == 0 ? 0 : 2 * 0.24 * inertia * 2 * PI * (3.6 + 0.9 * std::abs(gear)); }
     int shownGear() const { return shifting && swapped ? shiftTo : gear; }
     double ratio(int g) const {           // crank rad/s for each m/s of the wheels
         if (g == 0) return 0;

@@ -12,7 +12,8 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - The Corvette has a choice of **crankshaft**: the factory's cross-plane, or a flat-plane like the custom ones that a few owners have built. The same engine then fires evenly from side to side, and the V8 rumble goes.
   - Hot-swappable **Intake/Forced Induction** (Stock, Open Cone CAI, Carbon Plenum + ITBs, Twin-Scroll Turbo + BOV, F1 MGU-H Turbo, Roots Supercharger).
   - 3-stage **Exhaust System** (Headers, Midpipe/Cat/X-Pipe, Muffler/Titanium/Straight Pipe) + live **Primary Runner Length (mm)** & **Primary ID (mm)** geometry sliders.
-  - Exact factory **Transmissions & Gear Ratios** (Getrag 420G, Porsche 7-Speed PDK, Getrag V160, Ford MT-82-D4, Tremec TR6060, Mazda 5MT, Ferrari 7-Speed DCT, Lexus Aisin 6-Speed ASG, F1 7/8-Speed Seamless, NASCAR 5-Speed Sequential, 5-Speed Straight-Cut Dog-Box), Final Drive, and Flywheel Weight.
+  - Exact factory **Transmissions & Gear Ratios** (Getrag 420G, Porsche 7-Speed PDK, Getrag V160, Ford MT-82-D4, Tremec TR6060, Mazda 5MT, Ferrari 7-Speed DCT, Lexus Aisin 6-Speed ASG, F1 7/8-Speed Seamless, NASCAR 5-Speed Sequential), Final Drive, and Flywheel Weight.
+  - **Race gearboxes** with straight-cut gears and dog rings. The NASCAR and the Formula 1 cars have one, the 911 GT3 can have the one from the GT3 Cup race car, and the M3s, Supra, Mustang, Corvette and RX-7 a Quaife 69G.
   - **Dyno Torque & HP Chart**, measured from the simulation for every build.
 - **One simulation for the power and the sound**:
   - Each cylinder has a volume, pressure, temperature and gas mass, simulated 96,000 times a second in WebAssembly. Pressure waves run through the headers, X-pipe, cat, muffler and tailpipe and reflect at every joint, and what leaves the tailpipe is the sound.
@@ -24,6 +25,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - A recorded echo of a real exhaust system (from engine-sim) is mixed in.
   - Loudness is real as well: a straight pipe, an open airbox or full throttle is louder than stock or idle. Half of the difference is taken out so that speakers can play it.
   - Valves, injectors, pistons and the cam drive each knock on the block at their own moment. The turbo is spun by the exhaust, needs time to build boost, and lets it out when you lift off; the Supra and the RX-7 have a second one that joins at higher revs.
+  - Straight-cut gears are simulated tooth by tooth: a mesh that keeps changing stiffness, play between the teeth, and small grinding errors. The whine follows the tooth count, the revs and the torque, gears without load rattle, and dogs bang into gear and across their gap when you lift off. This only makes sound; it does not change how the car drives.
 - **Seven listening positions**: engine bay, driver's seat, right behind the exhaust, far behind trackside, and standing 3 m behind, beside or in front of the car.
 - **Inside the Engine**:
   - A moving cutaway that replays the simulation's own engine cycles in slow motion: air and fuel drawn in, spark, flame, and burnt gas leaving through the headers, converter and muffler. Pick any cylinder. The RX-7 is drawn as a rotary.
@@ -37,7 +39,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
 https://protoyuya.github.io/sim/
 
 ## How it fits together
-- `wasm-engine/gas-sim/`: the simulation, adapted from [Firing Order](https://github.com/Meenic/firing-order). `gas_sim.hpp` is the engine and the microphones, `drivetrain.hpp` the clutch, gearbox, tyres and car. Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
+- `wasm-engine/gas-sim/`: the simulation, adapted from [Firing Order](https://github.com/Meenic/firing-order). `gas_sim.hpp` is the engine and the microphones, `drivetrain.hpp` the clutch, gearbox, tyres and car, `gearbox.hpp` the sound of straight-cut gears and dog rings. The tooth counts are in `js/presets.js`: the GT3 Cup's are Porsche's, the others are estimates that fit the ratios. Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
 - `js/audio/sim-spec.js`: turns a car and its parts into the simulation's numbers. Tune the cars there. Cam timing, pipe sizes and friction are estimates, fitted to the quoted power and torque.
 - `js/audio/sound-engine.js` runs the simulation on the sound thread (`sim-worklet.js`) and measures each new build in the background (`dyno-worker.js`).
 - The engine view: `recorder.hpp` copies one engine cycle out of the simulation without touching it, `js/audio/engine-cycle.js` reads that recording, `js/ui/engine-layout.js` places the parts to scale, `js/ui/gas-flow.js` moves the dots and `js/ui/engine-cutaway.js` draws. Pipes are drawn at half the scale of the cylinder, and gas is coloured by temperature although most of it would not glow.
@@ -46,6 +48,7 @@ https://protoyuya.github.io/sim/
 - Render the sound to a file without a browser (Node 22 or later):
   ```bash
   node tools/render_audio.mjs --engine s54 --out s54.wav
+  node tools/render_audio.mjs --engine gt3_flat6 --gearbox porsche_cup6 --listener driver_seat --out cup.wav
   node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
   node tools/render_audio.mjs --engine coyote_v8 --muffler straight --listener driver_seat --echo 0
   ```

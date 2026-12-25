@@ -348,7 +348,7 @@ public:
     double misfireLevel() const { return misfiring; }
     float  trace[72]{};                                                 // cylinder 1, bar, every 10 degrees
 
-    double road = 0;             // tyres and wind, a fifth microphone signal written by step()
+    double road = 0, gears = 0;  // tyres and wind; a race gearbox. Two more microphone signals written by step()
 
     // One simulation step. Fills the exhaust (stereo), intake and mechanical signals.
     void step(double& exL, double& exR, double& in, double& mech) {
@@ -373,6 +373,7 @@ public:
         recordTrace();
         stepMechanical(knock, mech);
         road = muteExtras ? 0 : roadSound();
+        gears = muteExtras || !gearbox.fitted() ? 0 : gearSound();
 
         exL *= level.ex * spec.exLevel; exR *= level.ex * spec.exLevel;
         in = in * level.in * spec.inLevel + (muteExtras ? 0 : blowerSound());
@@ -440,6 +441,7 @@ private:
     bool   ignition = false, limiting = false, holding = false;
     bool   overrun = false, spark = false, muteExtras = false;
     Turbo  turbo[2];
+    Gearbox gearbox;
     double second = 0, bypass = 0;             // how far the second turbo has joined; how far the bypass valve is open
     double phBlower = 0, phGear = 0, phStart = 0, wob = 0;
     double tick[MODES]{}, thud = 0;
@@ -535,6 +537,7 @@ private:
 
         car.idle = spec.idle * 2 * PI / 60; car.red = spec.redline * 2 * PI / 60;
         car.inertia = spec.inertia; car.peakTorque = peakTorque;
+        gearbox.init(car.spec.train, peakTorque);
     }
 
     // ---- how hot the exhaust is ------------------------------------------------
@@ -1020,6 +1023,12 @@ private:
             mech += (std::sin(p) + 0.4 * std::sin(2 * p)) * spec.gearWhine * (0.3 + clampd(std::fabs(car.shaftT) / peakTorque, 0, 1)) * 0.05 * clampd(car.vel / 25, 0, 1);
         }
     }
+    double gearSound() {
+        const double y = gearbox.step(car.gear, omega, car.wheel * car.ratio(car.gear), car.wheel / car.spec.wheelR,
+                                      car.shaftT, car.clutchDamping(), car.clutchPedal);
+        if (gearbox.changed) car.clunk = 0;                                 // the dogs make their own sound
+        return 2.5 * std::tanh(y * 1.0e-4 / 2.5);                           // a bang into gear is far louder than speakers can play
+    }
     double roadSound() {
         const double n = rng.bi(), sp = car.vel / 40;
         // Kept faint on purpose: at its real level, the wind would hide the engine.
@@ -1064,6 +1073,7 @@ private:
 //  Microphones, space and mastering
 // =============================================================================
 
+constexpr int SIGNALS = 6;
 enum Mic { Behind = 0, EngineBay = 1, Cabin = 2, Trackside = 3, Standing = 4 };   // 4 and up: a place in SPOTS
 
 // Where someone stands around the car. Lengths in metres, frequencies in Hz.
@@ -1109,38 +1119,38 @@ public:
         for (double& h : fir) h /= sum;
     }
 
-    // `next(signals)` runs one simulation step and fills exhaust L, exhaust R, intake, mechanical, road.
+    // `next(signals)` runs one simulation step and fills exhaust L, exhaust R, intake, mechanical, road, gearbox.
     template <class Next>
     void render(float* out, int frames, Next&& next) {
         for (int n = 0; n < frames; ++n) {
             for (int k = 0; k < 2; ++k) {
-                double x[5]; next(x);
-                for (int q = 0; q < 5; ++q) hist[q][pos] = x[q];
+                double x[SIGNALS]; next(x);
+                for (int q = 0; q < SIGNALS; ++q) hist[q][pos] = x[q];
                 pos = (pos + 1) % TAPS;
             }
-            double s[5] = {0, 0, 0, 0, 0};
+            double s[SIGNALS] = {};
             for (int i = 0; i < TAPS; ++i) {
                 int j = pos + i; if (j >= TAPS) j -= TAPS;
-                for (int q = 0; q < 5; ++q) s[q] += fir[i] * hist[q][j];
+                for (int q = 0; q < SIGNALS; ++q) s[q] += fir[i] * hist[q][j];
             }
             double L, R, wet;
             if (flyby.active) { flyby.step(s, carX, carV, L, R); carX += carV / RATE; wet = 0.10; }
             else switch (mic) {
                 case EngineBay: {
-                    const double x = 1.0 * s[2] + 2.0 * s[3] + 0.3 * s[4];
+                    const double x = 1.0 * s[2] + 2.0 * s[3] + 0.3 * s[4] + 0.7 * s[5];
                     L = 0.15 * exLp[0].run(s[0]) + x; R = 0.15 * exLp[1].run(s[1]) + x; wet = 0.10; break;
                 }
                 case Cabin: {
-                    const double x = 0.7 * inLp.run(s[2]) + 0.8 * meLp.run(s[3]) + 0.06 * s[2] + 0.8 * s[4];
+                    const double x = 0.7 * inLp.run(s[2]) + 0.8 * meLp.run(s[3]) + 0.06 * s[2] + 0.8 * s[4] + s[5]; // a race car has nothing that keeps the gears out
                     L = wall[0].run(s[0]) * 0.4 + 0.03 * s[0] + x; R = wall[1].run(s[1]) * 0.4 + 0.03 * s[1] + x;
                     L += 0.9 * boom[0].run(L); R += 0.9 * boom[1].run(R); wet = 0.05; break;
                 }
                 case Trackside: {                                          // air dulls the highs, both sides blend
-                    const double m = 0.5 * (s[0] + s[1]), x = 0.15 * s[2] + 0.25 * s[3] + 0.35 * s[4];
+                    const double m = 0.5 * (s[0] + s[1]), x = 0.15 * s[2] + 0.25 * s[3] + 0.35 * s[4] + 0.2 * s[5];
                     L = farLp[0].lp(m + 0.5 * (s[0] - m) + x); R = farLp[1].lp(m + 0.5 * (s[1] - m) + x); wet = 0.42; break;
                 }
                 case Behind: {
-                    const double x = 0.12 * s[2] + 0.8 * s[3] + 0.6 * s[4];
+                    const double x = 0.12 * s[2] + 0.8 * s[3] + 0.6 * s[4] + 0.35 * s[5];
                     L = s[0] + x; R = s[1] + x; wet = 0.16; break;
                 }
                 default: standing(SPOTS[std::min(mic - Standing, 2)], s, L, R, wet);
@@ -1190,14 +1200,14 @@ private:
         }
         way[0].write(spotEx[0].lp(s[0]) / p.exhaustDist);
         way[1].write(spotEx[1].lp(s[1]) / p.exhaustDist);
-        way[2].write((spotEng.lp(0.9 * s[2] + 1.3 * s[3]) + 0.3 * s[4]) / p.engineDist);
+        way[2].write((spotEng.lp(0.9 * s[2] + 1.3 * s[3] + s[5]) + 0.3 * s[4]) / p.engineDist);
         const double m = RATE / 343.0, e = way[2].read(1 + p.engineDist * m), dx = 1 + p.exhaustDist * m, bounce = p.ground * m;
         const auto side = [&](int c) { return way[c].read(dx) + 0.45 * way[c].read(dx + bounce) + 0.25 * way[1 - c].read(dx + 24); };
         L = 2.5 * (side(0) + e); R = 2.5 * (side(1) + e); wet = p.wet;
     }
 
     static constexpr int TAPS = 47;
-    double fir[TAPS]{}, hist[5][TAPS]{};
+    double fir[TAPS]{}, hist[SIGNALS][TAPS]{};
     int pos = 0;
     Delay fdn[4], ground[2], way[3];
     OnePole spotEx[2], spotEng;

@@ -5,7 +5,7 @@ import {
   EXHAUST_HEADERS,
   EXHAUST_MIDPIPES,
   EXHAUST_MUFFLERS,
-  TRANSMISSIONS,
+  gearboxesFor,
   FINAL_DRIVES,
   FLYWHEELS,
   LISTENER_POSITIONS,
@@ -157,8 +157,10 @@ function loadSettings() {
       if (parts.headersId && EXHAUST_HEADERS[parts.headersId]) physics.config.headersId = parts.headersId;
       if (parts.midpipeId && EXHAUST_MIDPIPES[parts.midpipeId]) physics.config.midpipeId = parts.midpipeId;
       if (parts.mufflerId && EXHAUST_MUFFLERS[parts.mufflerId]) physics.config.mufflerId = parts.mufflerId;
-      if (parts.transmissionId && TRANSMISSIONS[parts.transmissionId]) physics.config.transmissionId = parts.transmissionId;
-      if (typeof parts.finalDrive === 'number') physics.config.finalDrive = parts.finalDrive;
+      if (gearboxesFor(physics.config.engineId).some((t) => t.id === parts.transmissionId)) {
+        physics.config.transmissionId = parts.transmissionId;
+        if (typeof parts.finalDrive === 'number') physics.config.finalDrive = parts.finalDrive;
+      }
       if (parts.flywheelId) physics.config.flywheelId = parts.flywheelId;
       if (typeof parts.runnerLenScale === 'number') physics.config.runnerLenScale = parts.runnerLenScale;
       if (typeof parts.pipeDiaScale === 'number') physics.config.pipeDiaScale = parts.pipeDiaScale;
@@ -440,6 +442,7 @@ function syncUIWithConfig() {
   runnerLenVal.textContent = `${Math.round(1000 * lengthM * (cfg.runnerLenScale || 1.0))} mm`;
   pipeDiaVal.textContent = `${(1000 * diameterM * (cfg.pipeDiaScale || 1.0)).toFixed(1)} mm`;
 
+  populateSelect(transSelect, gearboxesFor(cfg.engineId));
   transSelect.value = cfg.transmissionId;
   transDesc.textContent = physics.transmission.description;
   transBadge.textContent = physics.transmission.name.toUpperCase();
@@ -469,7 +472,6 @@ function initControls() {
   populateSelect(headersSelect, EXHAUST_HEADERS);
   populateSelect(midpipeSelect, EXHAUST_MIDPIPES);
   populateSelect(mufflerSelect, EXHAUST_MUFFLERS);
-  populateSelect(transSelect, TRANSMISSIONS);
 
   finalDriveSelect.innerHTML = FINAL_DRIVES.map(
     (fd) => `<option value="${fd.value}">${fd.label}</option>`

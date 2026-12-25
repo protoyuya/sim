@@ -16,7 +16,8 @@ const SEC_0_TO_60 = {
 const off = (value, target) => Math.abs(value / target - 1);
 const range = (values) => [Math.min(...values), Math.max(...values)];
 
-export function checkCar(engineId, parts = {}) {
+// secTo60: for a car with another gearbox, which has a time of its own.
+export function checkCar(engineId, parts = {}, secTo60 = SEC_0_TO_60[engineId]) {
   const name = [engineId, ...Object.values(parts)].join(' ');
   const { published, idleRpm, redlineRpm } = ENGINES[engineId];
 
@@ -52,7 +53,7 @@ export function checkCar(engineId, parts = {}) {
     assert.ok(!physics.demoPullActive, 'the pull never ended');
     assert.ok([1, 2, 3, 4].every((g) => gears.has(g)), `used gears ${[...gears]}`);
     const sec = physics.perf.time0to60;
-    assert.ok(off(sec, SEC_0_TO_60[engineId]) < TIME_TOLERANCE, `0-60 in ${sec} s instead of ${SEC_0_TO_60[engineId]}`);
+    assert.ok(off(sec, secTo60) < TIME_TOLERANCE, `0-60 in ${sec} s instead of ${secTo60}`);
     rig.run(1);
     [low, high] = range(rig.run(1));
     assert.equal(physics.status, 'running');

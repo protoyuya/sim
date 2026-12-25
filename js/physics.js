@@ -234,7 +234,8 @@ export class DrivetrainPhysics {
     const trans = TRANSMISSIONS[transId];
     if (!trans) return;
     this.config.transmissionId = transId;
-    this.config.finalDrive = trans.finalDrive;
+    // A gearbox without a final drive of its own leaves the axle that the car came with
+    this.config.finalDrive = trans.finalDrive ?? TRANSMISSIONS[this.engine.sound.defaultTransmission].finalDrive;
   }
 
   getMaxGear() {
