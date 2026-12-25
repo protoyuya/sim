@@ -290,6 +290,44 @@ export const ENGINES = {
       'Yamaha-tuned 4.8L V10 with 10 individual throttle bodies and featherweight internals — revs from idle to 9,000 RPM in ~0.6 seconds.',
   },
 
+  nascar_cup: {
+    id: 'nascar_cup',
+    name: 'NASCAR Cup 358 V8 (Next Gen)',
+    subtitle: 'Next Gen Cup Car • 5.86L Pushrod V8',
+    layout: '90° Cross-Plane V8',
+    displacement: '5.86L',
+    cylinders: 8,
+    boreMm: 106.3, // the 4.185 in limit
+    strokeMm: 82.6,
+    rodLenMm: 157.5,
+    compressionRatio: 12.0,
+    curbWeightKg: 1462, // with the driver this makes NASCAR's minimum of 3,400 lb, fuel included
+    tireGrip: 1.5, // slicks
+    wheelRadiusM: 0.35, // Goodyear quotes 2.25 to 2.28 m around; a little less under load
+    strokeCycle: 720,
+    firingAngles: [0, 90, 180, 270, 360, 450, 540, 630],
+    idleRpm: 1300,
+    redlineRpm: 9100,
+    tachMax: 10000,
+    // The 750 hp package. The speeds at which the peaks fall are estimates.
+    published: { hp: 750, hpRpm: 8600, nm: 705, nmRpm: 7000 },
+    sound: {
+      mechanicalWhine: 0.2,
+      runnerLenM: [1.0, 1.0], // to the final collector: these headers join in two steps
+      primaryDiaMm: 47.0,
+      pipeLenM: 1.7,
+      defaultIntake: 'stock',
+      defaultHeaders: 'equal',
+      defaultMidpipe: 'catless',
+      defaultMuffler: 'straight',
+      defaultTransmission: 'nascar_seq5',
+      defaultFlywheel: 'carbon',
+      defaultAero: 'stock_car',
+    },
+    description:
+      'The current Cup Series car on the 750 HP package: a 358 cu in pushrod V8 that turns 9,100 RPM, a 5-speed sequential transaxle, and short open pipes out of both sides.',
+  },
+
   f1_v12_1995: {
     id: 'f1_v12_1995',
     name: 'Ferrari 044/1 3.0L V12 (1995 F1)',
@@ -653,6 +691,18 @@ export const TRANSMISSIONS = {
     gearWhine: 0.78, // unmistakable race-car straight-cut whine!
     autoBlipDefault: true,
   },
+  nascar_seq5: {
+    id: 'nascar_seq5',
+    name: 'NASCAR Next Gen 5-Speed Sequential Transaxle',
+    type: 'sequential',
+    description: 'Rear-mounted 5-speed sequential. The final drive is changed for each track: 3.45 at Daytona, 6.20 at Martinsville.',
+    gears: [0, 2.25, 1.72, 1.38, 1.16, 1.0], // 1st to 4th are estimates: the real ones are not published
+    reverseRatio: 2.4,
+    finalDrive: 4.5,
+    shiftTimeMs: 90,
+    gearWhine: 0.45,
+    autoBlipDefault: true,
+  },
   f1_seq7: {
     id: 'f1_seq7',
     name: 'F1 7-Speed Seamless Sequential',
@@ -683,13 +733,16 @@ export const FINAL_DRIVES = [
   { value: 3.13, label: '3.13 (Supra MK4 Tall)' },
   { value: 3.15, label: '3.15 (BMW E92 M3 M-DCT)' },
   { value: 3.42, label: '3.42 (Lexus LFA)' },
+  { value: 3.45, label: '3.45 (NASCAR Daytona)' },
   { value: 3.62, label: '3.62 (BMW E46 M3)' },
   { value: 3.73, label: '3.73 (Mustang GT PP)' },
   { value: 4.1, label: '4.10 (RX-7 FD / Track)' },
   { value: 4.19, label: '4.19 (Porsche 992 GT3)' },
   { value: 4.35, label: '4.35 (F1 V6 Hybrid)' },
+  { value: 4.5, label: '4.50 (NASCAR mid-size oval)' },
   { value: 4.65, label: '4.65 (F1 V8 / V10 / V12)' },
   { value: 5.14, label: '5.14 (Ferrari 458 Italia)' },
+  { value: 6.2, label: '6.20 (NASCAR Martinsville)' },
 ];
 
 export const FLYWHEELS = [
@@ -730,6 +783,14 @@ export const AERO_SETUPS = {
     cd: 0.48,
     cl: 1.15,
     frontalArea: 2.32,
+  },
+  stock_car: {
+    id: 'stock_car',
+    name: 'NASCAR Next Gen Body',
+    description: 'Splitter, flat floor, diffuser and spoiler: about 2,000 lb of downforce at 200 mph (Cl 0.83, Cd 0.42).',
+    cd: 0.42,
+    cl: 0.83,
+    frontalArea: 2.2,
   },
   f1_aero: {
     id: 'f1_aero',

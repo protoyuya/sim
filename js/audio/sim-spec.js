@@ -17,7 +17,7 @@ const MAX_CYL = 16;
 const MAX_PIPES = 12;
 const PIPE_FIELDS = 8;
 const PSI_TO_BAR = 0.0689476;
-export const WHEEL_RADIUS_M = 0.325;
+export const WHEEL_RADIUS_M = 0.325; // for cars that do not give their own
 
 const BLOWN = { none: 0, turbo: 1, supercharger: 2 };
 
@@ -52,6 +52,8 @@ const TUNING = {
     breath: 1.22, runner: 0.32, ivo: 342, evc: 379, ivc: 602, heat: 1.01, friction: 0.75, camPhase: 26 },
   lexus_lfa_v10: { ...ROAD, itb: true, inertia: 0.25, banks: EVEN_BANKS, pipeMm: 66, steep: 1.1,
     breath: 1.37, runner: 0.33, ivo: 312, evc: 401, ivc: 601, heat: 1.02, friction: 0.85, camPhase: 50 },
+  nascar_cup: { ...ROAD, inertia: 0.2, banks: CROSS_PLANE, evo: 109, burnVar: 0.05, pipeMm: 82, steep: 1.2, plenum: 6.7,
+    breath: 1.28, runner: 0.278, ivo: 325, evc: 390, ivc: 594, heat: 1.08, friction: 0.77 },
   f1_v12_1995: { ...F1, banks: EVEN_BANKS, steep: 1.35,
     breath: 1.72, runner: 0.22, ivo: 331, evc: 391, ivc: 617, heat: 1.02, friction: 1.31 },
   f1_v10_2004: { ...F1, banks: EVEN_BANKS, steep: 1.4,
@@ -101,6 +103,7 @@ const LAYOUT = {
   rotary_13b: { m: 3.3, litres: 24, turns: true },
   ferrari_f136: { m: 1.3, litres: 10, valveRpm: 4000 },
   lexus_lfa_v10: { m: 3.3, litres: 12, valveRpm: 3000 },
+  nascar_cup: { m: 1.7, litres: 12 }, // one short pipe to each side of the car
 };
 
 function mufflerSections(id, pipe, { litres, turns }) {
@@ -264,7 +267,7 @@ export function buildSimSpec(physics) {
     clA: aero.cl * aero.frontalArea,
     efficiency: tune.race ? 0.94 : 0.88,
     shiftTime: transmission.shiftTimeMs / 1000,
-    wheelR: WHEEL_RADIUS_M,
+    wheelR: eng.wheelRadiusM || WHEEL_RADIUS_M,
     manual: transmission.type === 'manual' ? 1 : 0,
     gears: transmission.gears.length - 1,
     ratioR: transmission.reverseRatio * config.finalDrive,
