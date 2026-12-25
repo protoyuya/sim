@@ -38,6 +38,7 @@ const ignitionBtn = document.getElementById('ignitionBtn');
 const ignitionLabel = document.getElementById('ignitionLabel');
 const blipBtn = document.getElementById('blipBtn');
 const demoPullBtn = document.getElementById('demoPullBtn');
+const flybyBtn = document.getElementById('flybyBtn');
 const resetBtn = document.getElementById('resetBtn');
 const muteBtn = document.getElementById('muteBtn');
 const volumeSlider = document.getElementById('volumeSlider');
@@ -220,6 +221,7 @@ const pedals = new PedalController({
   holdToggleEl: document.getElementById('holdThrottleToggle'),
   onUserInteract: () => {
     ensureAudioStarted();
+    physics.stopFlyby();
     if (physics.demoPullActive) {
       physics.stopDemoPull();
       demoPullBtn.classList.remove('active');
@@ -532,6 +534,12 @@ function initControls() {
     }
   });
 
+  flybyBtn.addEventListener('click', async () => {
+    await ensureAudioStarted();
+    if (physics.flybyPhase) physics.stopFlyby();
+    else physics.startFlyby();
+  });
+
   resetBtn.addEventListener('click', () => {
     blipTimer = 0;
     pedals.reset();
@@ -627,6 +635,23 @@ function updateCutawayRate() {
   if (cutawayRate.textContent !== rate) cutawayRate.textContent = rate;
 }
 
+function updateFlybyUI() {
+  const active = physics.flybyPhase !== null;
+  if (flybyBtn.classList.contains('active') !== active) {
+    flybyBtn.classList.toggle('active', active);
+    flybyBtn.textContent = active ? 'Stop Flyby' : 'Flyby';
+    if (!active) syncListenerUI();
+  }
+  if (!active) return;
+  listenerBadge.textContent = 'BESIDE THE TRACK';
+  const metres = physics.flybyAheadM;
+  const text =
+    metres === null
+      ? 'The car is on its way.'
+      : `The car is ${Math.abs(Math.round(metres / 10) * 10)} m ${metres > 0 ? 'away on your left, coming closer' : 'past you, driving off to the right'}.`;
+  if (listenerDesc.textContent !== text) listenerDesc.textContent = text;
+}
+
 // Main 60fps simulation & render loop
 let lastTime = performance.now();
 function frame(now) {
@@ -639,6 +664,7 @@ function frame(now) {
   // Quick throttle blip override
   if (blipTimer > 0) {
     blipTimer -= dt;
+    if (physics.flybyPhase === 'waiting') blipTimer = 0;
     physics.throttle = Math.max(physics.throttle, 0.92);
   }
 
@@ -650,6 +676,7 @@ function frame(now) {
   }
 
   sound.watched = cutaway.watching;
+  updateFlybyUI();
   sound.update(physics);
   cluster.render(physics, sound.analyser);
   dynoGraph.render(physics);

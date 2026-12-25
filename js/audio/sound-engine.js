@@ -6,7 +6,7 @@ import { stockCar } from '../physics.js';
 const WASM_URL = './wasm-engine/pkg/gas_sim.wasm';
 const ECHO_URL = './assets/audio/exhaust-echo.wav';
 // How much of a real exhaust's echo each microphone hears, added to the direct sound.
-export const ECHO_MIX = { behind_car: 0.5, far_behind: 0.5, engine_bay: 0.15, driver_seat: 0.25, standing_behind: 0.5, beside: 0.35, in_front: 0.2 };
+export const ECHO_MIX = { behind_car: 0.5, far_behind: 0.5, engine_bay: 0.15, driver_seat: 0.25, standing_behind: 0.5, beside: 0.35, in_front: 0.2, flyby: 0.3 };
 
 // Scales a recorded echo so that at a mix of 1 it is as loud as the direct sound.
 export function normalizeEcho(samples) {
@@ -168,14 +168,19 @@ export class SoundEngine {
       if (this._starting && physics.running) physics.status = 'loading';
       return;
     }
+    // Wait for the car that is picked: until it has been measured, another one is still running.
+    const isFitted = this._engineOnTrack === physics.config.engineId;
+    const flyby = physics.flybyPhase === 'waiting' && isFitted ? physics.beginFlyby() : null;
     this.node.port.postMessage({
       controls: physics.controls(this.muted ? 0 : this.volume),
       watch: this.watched,
       stopCar: physics.resetRequested,
+      flyby,
       shifts: physics.shiftRequests.splice(0),
     });
     physics.resetRequested = false;
-    this.echoGain.gain.setTargetAtTime(ECHO_MIX[physics.config.listenerId] ?? 0, this.ctx.currentTime, 0.03);
+    const place = physics.flybyPhase && physics.flybyPhase !== 'waiting' ? 'flyby' : physics.config.listenerId;
+    this.echoGain.gain.setTargetAtTime(ECHO_MIX[place] ?? 0, this.ctx.currentTime, 0.03);
 
     if (this._report) {
       physics.receive(this._report.telemetry, this._report.trace);

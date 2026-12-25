@@ -29,6 +29,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - A moving cutaway that replays the simulation's own engine cycles in slow motion: air and fuel drawn in, spark, flame, and burnt gas leaving through the headers, converter and muffler. Pick any cylinder. The RX-7 is drawn as a rotary.
   - The dots move at the simulated speed of the gas and are as dense as the gas is, so a closed throttle visibly starves the engine. The pipes and the orange line show the pressure waves that make the sound.
   - Fuel mixture and spark timing (Auto ECU or Manual), with knock and misfires.
+- **Trackside flyby**: the chosen car, with the parts that are fitted, passes 8 m in front of you at full throttle. The sound takes as long to reach you as in reality, and that is what makes the pitch drop. It swings from the nose of the car to the tailpipes, bounces off the asphalt, and loses its highs with distance. It fades by a fifth less in decibels than in reality, so that speakers can play it.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)
@@ -39,10 +40,12 @@ https://protoyuya.github.io/sim/
 - `js/audio/sim-spec.js`: turns a car and its parts into the simulation's numbers. Tune the cars there. Cam timing, pipe sizes and friction are estimates, fitted to the quoted power and torque.
 - `js/audio/sound-engine.js` runs the simulation on the sound thread (`sim-worklet.js`) and measures each new build in the background (`dyno-worker.js`).
 - The engine view: `recorder.hpp` copies one engine cycle out of the simulation without touching it, `js/audio/engine-cycle.js` reads that recording, `js/ui/engine-layout.js` places the parts to scale, `js/ui/gas-flow.js` moves the dots and `js/ui/engine-cutaway.js` draws. Pipes are drawn at half the scale of the cylinder, and gas is coloured by temperature although most of it would not glow.
+- `wasm-engine/gas-sim/flyby.hpp` is the listener beside the track, and `js/flyby.js` picks each car's speed and gear for it. Where the engine and tailpipes sit in each car is an estimate.
 - `js/physics.js` holds the pedals, the chosen parts, and what the simulation reports back to the page.
 - Render the sound to a file without a browser (Node 22 or later):
   ```bash
   node tools/render_audio.mjs --engine s54 --out s54.wav
+  node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
   node tools/render_audio.mjs --engine coyote_v8 --muffler straight --listener driver_seat --echo 0
   ```
 

@@ -11,6 +11,7 @@ class SimProcessor extends AudioWorkletProcessor {
     this.sim = null;
     this.next = null; // the newest engine still waiting to be fitted
     this.fitted = false;
+    this.flyby = null; // a flyby that waits for the newest engine
     this.sinceSwap = SWAP_GAP_BLOCKS;
     this.sinceReport = 0;
     this.watched = -1; // cylinder that the page is drawing, or -1
@@ -24,7 +25,11 @@ class SimProcessor extends AudioWorkletProcessor {
     if (msg.spec) this.next = msg;
     if (msg.controls) this.sim.setControls(msg.controls);
     if (msg.watch !== undefined) this.watched = msg.watch;
-    if (msg.stopCar) this.sim.stopCar();
+    if (msg.stopCar) {
+      this.flyby = null;
+      this.sim.stopCar();
+    }
+    if (msg.flyby) this.flyby = msg.flyby;
     for (const gear of msg.shifts || []) this.sim.shift(gear);
   }
 
@@ -39,6 +44,10 @@ class SimProcessor extends AudioWorkletProcessor {
     }
     this.sinceSwap++;
     if (!this.fitted) return true;
+    if (this.flyby && !this.next) {
+      this.sim.flyby(this.flyby);
+      this.flyby = null;
+    }
 
     for (let at = 0; at < left.length; at += BLOCK) {
       const frames = Math.min(BLOCK, left.length - at);

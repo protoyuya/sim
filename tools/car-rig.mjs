@@ -38,9 +38,11 @@ export class CarRig {
   frame() {
     const { physics, core } = this;
     physics.step(1 / this.fps);
+    const flyby = physics.flybyPhase === 'waiting' ? physics.beginFlyby() : null;
     core.setControls(physics.controls(0.75));
     if (physics.resetRequested) core.stopCar();
     physics.resetRequested = false;
+    if (flyby) core.flyby(flyby);
     for (const gear of physics.shiftRequests.splice(0)) core.shift(gear);
     const started = performance.now();
     for (let left = Math.round(RATE / this.fps); left > 0; left -= BLOCK) {
