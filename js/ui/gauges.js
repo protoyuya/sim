@@ -14,20 +14,24 @@ function setupCanvas(canvas) {
   return { ctx, w, h };
 }
 
+// False on a tab that is not open
+export const isShown = (canvas) => canvas.offsetParent !== null;
+
 export class InstrumentCluster {
   constructor({ tachCanvas, speedCanvas, scopeCanvas }) {
     this.tachCanvas = tachCanvas;
     this.speedCanvas = speedCanvas;
     this.scopeCanvas = scopeCanvas;
     this.unit = 'mph'; // 'mph' | 'kmh'
+    this.speedInTach = false; // for the phone screen, which has room for one gauge
     this.timeData = null;
     this.freqData = null;
   }
 
   render(physics, analyser) {
-    this._renderTach(physics);
-    this._renderSpeed(physics);
-    this._renderScope(analyser, physics);
+    if (isShown(this.tachCanvas)) this._renderTach(physics);
+    if (isShown(this.speedCanvas)) this._renderSpeed(physics);
+    if (isShown(this.scopeCanvas)) this._renderScope(analyser, physics);
   }
 
   _renderTach(physics) {
@@ -130,7 +134,7 @@ export class InstrumentCluster {
     }
 
     // Subtle ///M tri-color accent on BMW M engines
-    if (isBmwM) {
+    if (isBmwM && !this.speedInTach) {
       const mY = cy - r * 0.37;
       const sw = r * 0.055;
       const sh = r * 0.09;
@@ -143,10 +147,20 @@ export class InstrumentCluster {
     }
 
     // Center digital readout: Gear + RPM
-    ctx.font = `600 ${Math.round(r * 0.082)}px "Inter", system-ui, sans-serif`;
-    ctx.fillStyle = '#8a9099';
     ctx.textAlign = 'center';
-    ctx.fillText('1/min ×1000', cx, cy - r * 0.21);
+    if (this.speedInTach) {
+      const isMph = this.unit === 'mph';
+      ctx.font = `800 ${Math.round(r * 0.24)}px "JetBrains Mono", monospace`;
+      ctx.fillStyle = '#f1f3f5';
+      ctx.fillText(String(Math.round(isMph ? physics.getSpeedMph() : physics.getSpeedKmh())), cx, cy - r * 0.42);
+      ctx.font = `600 ${Math.max(11, Math.round(r * 0.1))}px "Inter", system-ui, sans-serif`;
+      ctx.fillStyle = '#8a9099';
+      ctx.fillText(isMph ? 'mph' : 'km/h', cx, cy - r * 0.23);
+    } else {
+      ctx.font = `600 ${Math.round(r * 0.082)}px "Inter", system-ui, sans-serif`;
+      ctx.fillStyle = '#8a9099';
+      ctx.fillText('1/min ×1000', cx, cy - r * 0.21);
+    }
 
     // Gear badge box
     const boxW = r * 0.36;
@@ -169,7 +183,7 @@ export class InstrumentCluster {
     // Digital RPM below gear
     ctx.font = `700 ${Math.round(r * 0.115)}px "JetBrains Mono", monospace`;
     ctx.fillStyle = physics.limiterActive ? '#e03131' : '#f1f3f5';
-    ctx.fillText(String(Math.round(physics.rpm)).padStart(4, ' '), cx, cy + r * 0.68);
+    ctx.fillText(String(Math.round(physics.rpm)), cx, cy + r * 0.68);
 
     // Needle (BMW M crimson-orange)
     ctx.save();
@@ -365,7 +379,7 @@ export class InstrumentCluster {
       ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('PRESS IGNITION / AUDIO START TO MONITOR EXHAUST SPECTRUM', w / 2, h / 2);
+      ctx.fillText('START THE ENGINE TO SEE ITS SOUND', w / 2, h / 2);
       return;
     }
 

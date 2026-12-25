@@ -3,8 +3,8 @@
 export const ENGINES = {
   s54: {
     id: 's54',
+    carName: 'BMW E46 M3',
     name: 'BMW S54B32',
-    subtitle: 'E46 M3 • 3.2L Naturally Aspirated I6',
     layout: 'Inline-6',
     displacement: '3.2L',
     cylinders: 6,
@@ -41,8 +41,8 @@ export const ENGINES = {
 
   s65_v8: {
     id: 's65_v8',
+    carName: 'BMW E92 M3',
     name: 'BMW S65B40 4.0L V8',
-    subtitle: 'E92 M3 • 4.0L Naturally Aspirated V8',
     layout: '90° Cross-Plane V8',
     displacement: '4.0L',
     cylinders: 8,
@@ -77,8 +77,8 @@ export const ENGINES = {
 
   gt3_flat6: {
     id: 'gt3_flat6',
+    carName: 'Porsche 911 GT3',
     name: 'Porsche 4.0L Flat-6',
-    subtitle: '911 GT3 • 4.0L NA Boxer-6',
     layout: 'Flat-6',
     displacement: '4.0L',
     cylinders: 6,
@@ -113,8 +113,8 @@ export const ENGINES = {
 
   jz2_gte: {
     id: 'jz2_gte',
+    carName: 'Toyota Supra',
     name: 'Toyota 2JZ-GTE',
-    subtitle: 'Supra MK4 • 3.0L Twin-Turbo I6',
     layout: 'Inline-6 Turbo',
     displacement: '3.0L',
     cylinders: 6,
@@ -150,8 +150,8 @@ export const ENGINES = {
 
   coyote_v8: {
     id: 'coyote_v8',
+    carName: 'Ford Mustang GT',
     name: 'Ford 5.0L Coyote V8',
-    subtitle: 'Mustang GT • 5.0L Cross-Plane V8',
     layout: 'Cross-Plane V8',
     displacement: '5.0L',
     cylinders: 8,
@@ -187,8 +187,8 @@ export const ENGINES = {
 
   ls3_v8: {
     id: 'ls3_v8',
+    carName: 'Corvette C6',
     name: 'Chevrolet LS3 6.2L V8',
-    subtitle: 'Corvette C6 • 6.2L Pushrod V8, two cranks',
     layout: '90° Pushrod V8',
     displacement: '6.2L',
     cylinders: 8,
@@ -225,8 +225,8 @@ export const ENGINES = {
 
   rotary_13b: {
     id: 'rotary_13b',
+    carName: 'Mazda RX-7',
     name: 'Mazda 13B-REW',
-    subtitle: 'RX-7 FD • 1.3L Twin-Rotor Wankel',
     layout: 'Twin-Rotor',
     displacement: '1.3L',
     cylinders: 6, // 2 rotors x 3 faces per eccentric shaft cycle (2 combustion events per shaft rev -> 180° spacing)
@@ -256,8 +256,8 @@ export const ENGINES = {
 
   ferrari_f136: {
     id: 'ferrari_f136',
+    carName: 'Ferrari 458',
     name: 'Ferrari F136 4.5L V8',
-    subtitle: '458 Italia • 4.5L Flat-Plane V8',
     layout: 'Flat-Plane V8',
     displacement: '4.5L',
     cylinders: 8,
@@ -293,8 +293,8 @@ export const ENGINES = {
 
   lexus_lfa_v10: {
     id: 'lexus_lfa_v10',
+    carName: 'Lexus LFA',
     name: 'Lexus 1LR-GUE 4.8L V10',
-    subtitle: 'LFA • 4.8L 72° Naturally Aspirated V10',
     layout: '72° V10',
     displacement: '4.8L',
     cylinders: 10,
@@ -330,8 +330,8 @@ export const ENGINES = {
 
   nascar_cup: {
     id: 'nascar_cup',
+    carName: 'NASCAR Cup car',
     name: 'NASCAR Cup 358 V8 (Next Gen)',
-    subtitle: 'Next Gen Cup Car • 5.86L Pushrod V8',
     layout: '90° Cross-Plane V8',
     displacement: '5.86L',
     cylinders: 8,
@@ -368,8 +368,8 @@ export const ENGINES = {
 
   f1_v12_1995: {
     id: 'f1_v12_1995',
+    carName: '1995 F1 V12',
     name: 'Ferrari 044/1 3.0L V12 (1995 F1)',
-    subtitle: '412 T2 • 3.0L 65° NA Formula 1 V12',
     layout: '65° F1 V12',
     displacement: '3.0L',
     cylinders: 12,
@@ -401,8 +401,8 @@ export const ENGINES = {
 
   f1_v10_2004: {
     id: 'f1_v10_2004',
+    carName: '2004 F1 V10',
     name: 'F1 3.0L V10 (2004 Era)',
-    subtitle: '900 HP • 19,000 RPM Formula 1 V10',
     layout: '90° F1 V10',
     displacement: '3.0L',
     cylinders: 10,
@@ -434,8 +434,8 @@ export const ENGINES = {
 
   f1_v8_2012: {
     id: 'f1_v8_2012',
+    carName: '2012 F1 V8',
     name: 'F1 2.4L V8 (2006–2013 Era)',
-    subtitle: '760 HP • 18,000 RPM Flat-Plane F1 V8',
     layout: '90° F1 V8',
     displacement: '2.4L',
     cylinders: 8,
@@ -466,8 +466,8 @@ export const ENGINES = {
 
   f1_v6_hybrid: {
     id: 'f1_v6_hybrid',
+    carName: 'Modern F1 V6',
     name: 'F1 1.6L V6 Turbo-Hybrid (Modern)',
-    subtitle: '1,000 HP • 15,000 RPM V6 Turbo + MGU-H',
     layout: '90° F1 V6 Turbo',
     displacement: '1.6L',
     cylinders: 6,

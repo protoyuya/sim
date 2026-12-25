@@ -20,6 +20,10 @@ const MPH = 2.236936; // per m/s
 const TARGET_60_MPH_MPS = 60 / MPH;
 const TARGET_100_KMH_MPS = 100 / 3.6;
 const QUARTER_MILE_M = 402.336;
+const STOCK_AFR = 13.2;
+const STOCK_TIMING_DEG = 22;
+const PULL_STALL_SEC = 2; // a pull ends once the car has stopped getting faster for this long
+const LAUNCH_LIMIT_SEC = 6; // and does not wait longer than this for launch control
 const SHIFT_MEMORY_SEC = 0.4;
 const FUEL_G_PER_LITRE = 745;
 
@@ -81,9 +85,9 @@ export class DrivetrainPhysics {
 
     // ECU sliders, and what happens inside cylinder 1.
     this.combustion = {
-      targetAfr: 13.2, // 14.7 burns everything, 12.5 to 13.2 makes the most power
+      targetAfr: STOCK_AFR, // 14.7 burns everything, 12.5 to 13.2 makes the most power
       autoTiming: true,
-      manualTimingDeg: 22, // before top
+      manualTimingDeg: STOCK_TIMING_DEG, // before top
       crankDeg: 0,
       pressureTrace: new Float32Array(72),
       peakPressureBar: 0,
@@ -189,7 +193,8 @@ export class DrivetrainPhysics {
     if (!eng) return;
     this.stopDemoPull();
     this.stopFlyby();
-    this.resetPerfTimer();
+    this._standStill(); // the old car must not drive on into the new car's timer
+    this.resetTuning();
     const trans = TRANSMISSIONS[eng.sound.defaultTransmission];
     Object.assign(this.config, {
       engineId,
@@ -205,6 +210,18 @@ export class DrivetrainPhysics {
       flywheelId: eng.sound.defaultFlywheel,
       autoBlip: trans.autoBlipDefault,
     });
+  }
+
+  // Back to what the car's own engine computer does.
+  resetTuning() {
+    Object.assign(this.combustion, { targetAfr: STOCK_AFR, autoTiming: true, manualTimingDeg: STOCK_TIMING_DEG });
+  }
+
+  setIgnition(on) {
+    this.running = on;
+    if (on) return;
+    this.stopDemoPull();
+    this.stopFlyby();
   }
 
   setTransmission(transId) {
@@ -268,11 +285,15 @@ export class DrivetrainPhysics {
 
   // Launch control, then up to 4th gear at the redline, and back down to a stop.
   startDemoPull() {
+    this.setIgnition(true);
     this.stopFlyby();
     this._standStill();
     this.demoPullActive = true;
     this.demoPullPhase = 'launch';
     this.demoPullSec = 0;
+    this._launchSec = 0;
+    this._pullBestMps = 0;
+    this._pullStalledSec = 0;
     this.requestShift(1);
   }
 
@@ -353,7 +374,8 @@ export class DrivetrainPhysics {
       this.throttle = 1;
       this.brake = 1;
       if (this.status !== 'running' || !this.launchHold) this.demoPullSec = Math.min(this.demoPullSec, 0.5);
-      if (this.demoPullSec > 1.6) this.demoPullPhase = 'pull';
+      if (this.status === 'running') this._launchSec += dt;
+      if (this.demoPullSec > 1.6 || this._launchSec > LAUNCH_LIMIT_SEC) this.demoPullPhase = 'pull';
     } else if (this.demoPullPhase === 'pull') {
       this.throttle = 1;
       this.brake = 0;
@@ -362,6 +384,14 @@ export class DrivetrainPhysics {
         if (this.gear < topGear) this.shiftUp();
         else this.demoPullPhase = 'coast';
       }
+      // Some builds cannot reach the redline in every gear
+      if (this.speedMps > this._pullBestMps + 0.2) {
+        this._pullBestMps = this.speedMps;
+        this._pullStalledSec = 0;
+      } else {
+        this._pullStalledSec += dt;
+      }
+      if (this._pullStalledSec > PULL_STALL_SEC) this.demoPullPhase = 'coast';
     } else {
       this.throttle = 0;
       this.brake = this.gear <= 2 ? 0.5 : 0.12;

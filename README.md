@@ -30,6 +30,7 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - The dots move at the simulated speed of the gas and are as dense as the gas is, so a closed throttle visibly starves the engine. The pipes and the orange line show the pressure waves that make the sound.
   - Fuel mixture and spark timing (Auto ECU or Manual), with knock and misfires.
 - **Trackside flyby**: the chosen car, with the parts that are fitted, passes 8 m in front of you at full throttle. The sound takes as long to reach you as in reality, and that is what makes the pitch drop. It swings from the nose of the car to the tailpipes, bounces off the asphalt, and loses its highs with distance. It fades by a fifth less in decibels than in reality, so that speakers can play it.
+- **Phone screen**: gauge, shifters and pedals share one screen, upright or sideways, with tabs for the car, the parts, the inside of the engine and the measurements.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)
@@ -60,6 +61,11 @@ Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 npm test
 ```
 Needs Node 20 or newer and no install. It starts and drives every car, compares its power with the real one, and checks the gearbox, the ECU settings, the engine view and the driving keys. It takes about a minute.
+
+```bash
+npm run test:page
+```
+Opens the page in Chromium and checks touch, failed loads, the start button and scrolling. It needs [Playwright](https://playwright.dev/docs/intro) (`npm install --no-save playwright && npx playwright install chromium`).
 
 ## Open-Source Asset Credits & Licenses
 - `wasm-engine/gas-sim/`: adapted from [Firing Order](https://github.com/Meenic/firing-order) by Meenic (**MIT License**, see `wasm-engine/gas-sim/LICENSE.firing-order`).
