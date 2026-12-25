@@ -18,6 +18,7 @@
 #pragma once
 
 #include "drivetrain.hpp"
+#include "flyby.hpp"
 
 namespace gas {
 
@@ -274,6 +275,21 @@ public:
         thr = e.thr; thrLP = e.thrLP; idleTrim = e.idleTrim; heat = e.heat; turbo[0] = e.turbo[0]; turbo[1] = e.turbo[1]; second = e.second; boost = e.boost; pPlenum = e.pPlenum;
         for (auto& c : cyls) c.Pport = pPlenum;
         ignition = e.ignition; starter = e.starter; retard = e.retard; catchT = e.catchT;
+    }
+
+    // Put the car on the road at full throttle, as if it had been driving for a while.
+    void rollIn(double speed, int gear) {
+        car.rollIn(speed, gear);
+        omega = speed * car.ratio(car.gear); lastRpm = rpm();
+        controls.ignition = ignition = true; starter = catchT = fuelCut = 0; limiting = false;
+        thr = thrLP = 1; heat = 0.9; turbo[0].energy = turbo[1].energy = 0.4;
+    }
+    // Back to standstill, as if it had been idling for a while: no fuel left in the hot exhaust to go off.
+    void settle() {
+        car.reset(); omega = car.idle; lastRpm = rpm(); thr = thrLP = 0; heat = 0.1;
+        for (auto& b : banks) b.fuel = b.popTail = 0;
+        pPlenum = 0.4 * PATM; boost = 0;                                // a closed throttle, or the revs would flare
+        for (auto& c : cyls) c.Pport = pPlenum;
     }
 
     // ---- the dyno: holds the crank at one speed. Slow, so never call these on the audio thread ----
@@ -1045,6 +1061,8 @@ class Studio {
 public:
     int    mic = Behind;
     double volume = 0.8;
+    Flyby  flyby;                         // takes the place of the microphone while it is active
+    double carX = 0, carV = 0;            // where the car is at the start of a block, and its speed
 
     Studio() {
         const double len[4] = {0.0297, 0.0371, 0.0411, 0.0437};
@@ -1082,7 +1100,8 @@ public:
                 for (int q = 0; q < 5; ++q) s[q] += fir[i] * hist[q][j];
             }
             double L, R, wet;
-            switch (mic) {
+            if (flyby.active) { flyby.step(s, carX, carV, L, R); carX += carV / RATE; wet = 0.10; }
+            else switch (mic) {
                 case EngineBay: {
                     const double x = 1.0 * s[2] + 2.0 * s[3] + 0.3 * s[4];
                     L = 0.15 * exLp[0].run(s[0]) + x; R = 0.15 * exLp[1].run(s[1]) + x; wet = 0.10; break;
@@ -1103,9 +1122,10 @@ public:
                 default: standing(SPOTS[std::min(mic - Standing, 2)], s, L, R, wet);
             }
             // reflection off the ground, then a small diffuse space
+            const int at = flyby.active ? -1 : mic;
             ground[0].write(L); ground[1].write(R);
-            if (mic == Behind)    { L += 0.30 * ground[0].read(173);  R += 0.30 * ground[1].read(191); }
-            if (mic == Trackside) { L += 0.34 * ground[0].read(2016); R += 0.34 * ground[1].read(2640); }
+            if (at == Behind)    { L += 0.30 * ground[0].read(173);  R += 0.30 * ground[1].read(191); }
+            if (at == Trackside) { L += 0.34 * ground[0].read(2016); R += 0.34 * ground[1].read(2640); }
             double f[4], sum = 0;
             for (int i = 0; i < 4; ++i) { f[i] = fdLp[i].lp(fdn[i].read(fl[i])) * 0.80; sum += f[i]; }
             for (int i = 0; i < 4; ++i) fdn[i].write((i & 1 ? R : L) * 0.5 + f[i] - 0.5 * sum);
@@ -1120,9 +1140,20 @@ public:
             const double lvl = std::sqrt(env) + 1e-4;
             const double g = std::pow(lvl, -0.5) * 0.23;
             gain += 0.002 * (std::min(g, 3.0) - gain);
+            const double level = flyby.active ? 1 : gain * 1.5;                      // the flyby has levelled itself
             vol  += 0.002 * (volume - vol);
-            out[2 * n]     = static_cast<float>(limit(L * gain * vol * 1.5));
-            out[2 * n + 1] = static_cast<float>(limit(R * gain * vol * 1.5));
+            // Going to or from a flyby is a jump, so let the old sound die away under the new one.
+            if (flyby.active != wasFlyby) {
+                wasFlyby = flyby.active; tail[0] = last[0]; tail[1] = last[1];
+                back = flyby.active ? 1 : -0.4;                              // back at the car, wait for it to settle
+            }
+            back = std::min(1.0, back + 1.5 / RATE);
+            const double y[2] = {L * level, R * level};
+            for (int c = 0; c < 2; ++c) {
+                tail[c] *= 0.995;
+                last[c] = y[c] * smooth01(back) + tail[c];
+                out[2 * n + c] = static_cast<float>(limit(last[c] * vol));
+            }
         }
     }
 
@@ -1151,6 +1182,8 @@ private:
     OnePole fdLp[4], dcOut[2], farLp[2], ears[2];
     Biquad boom[2], wall[2], exLp[2], inLp, meLp;
     double env = 0.0, gain = 0.3, vol = 0;
+    double last[2]{}, tail[2]{}, back = 1;                                    // back: fades in after a flyby
+    bool   wasFlyby = false;
     static double limit(double x) {                                           // clean to 0.6, then rounds off
         const double a = std::fabs(x);
         if (a <= 0.6) return x;

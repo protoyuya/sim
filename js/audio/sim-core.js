@@ -68,6 +68,11 @@ export class SimCore {
     this.wasm.shift(gear);
   }
 
+  // Drives the car past someone beside the track, until stopCar(). plan: from planFlyby() in js/flyby.js.
+  flyby({ speedMps, gear, leadM, engineM, exhaustM }) {
+    this.wasm.flyby(speedMps, gear, leadM, engineM, exhaustM);
+  }
+
   // Puts the car back at standstill in neutral.
   stopCar() {
     this.wasm.stop_car();
