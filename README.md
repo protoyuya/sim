@@ -3,12 +3,13 @@
 A browser-based simulator of car engines and the sound they make. Pick a car, change its engine, intake, exhaust and gearbox parts, drive it with analog pedals, and hear the result live. It is plain JavaScript and WebAssembly with nothing to install.
 
 ## Features
-- **14 Researched Vehicles & Engines**:
+- **15 Researched Vehicles & Engines**:
   - **Road & Track**: BMW E46 M3 (`S54B32`), BMW E92 M3 (`S65B40 4.0L V8`), Porsche 992 911 GT3 (`4.0L Flat-6`), Toyota Supra MK4 (`2JZ-GTE`), Ford Mustang GT (`5.0L Coyote Gen 3`), Chevrolet Corvette C6 (`LS3 6.2L V8`), Mazda RX-7 FD3S (`13B-REW`), Ferrari 458 Italia (`F136 4.5L V8`), Lexus LFA (`1LR-GUE 4.8L V10`).
+  - **One-make racer**: Porsche 911 GT3 Cup (992, `4.0L Flat-6`, 8,750 RPM) with its dog-box and tooth counts from Porsche, a racing converter and no muffler. Its aerodynamics are an estimate.
   - **Stock car**: NASCAR Cup Next Gen (`5.86L pushrod V8`, 9,100 RPM) on the 750 HP package, with the final drives for Daytona and Martinsville to choose from.
   - **Formula 1**: 1995 Ferrari `3.0L V12` (17k RPM), 2004 `3.0L V10` (19k RPM), 2006–2013 `2.4L V8` (18k RPM), Modern `1.6L V6 Turbo-Hybrid` (15k RPM + 36 PSI MGU-H).
 - **Modular Drivetrain & Exhaust Workbench**:
-  - Every car starts with its factory parts (the M3 as the US version). Formula 1 cars and the NASCAR start without converters or a muffler, as they raced.
+  - Every car starts with its factory parts (the M3 as the US version). Formula 1 cars and the NASCAR start without converters or a muffler, as they raced. The GT3 Cup has a converter and no muffler.
   - The Corvette has a choice of **crankshaft**: the factory's cross-plane, or a flat-plane like the custom ones that a few owners have built. The same engine then fires evenly from side to side, and the V8 rumble goes.
   - Hot-swappable **Intake/Forced Induction** (Stock, Open Cone CAI, Carbon Plenum + ITBs, Twin-Scroll Turbo + BOV, F1 MGU-H Turbo, Roots Supercharger).
   - 3-stage **Exhaust System** (Headers, Midpipe/Cat/X-Pipe, Muffler/Titanium/Straight Pipe) + live **Primary Runner Length (mm)** & **Primary ID (mm)** geometry sliders.
@@ -48,7 +49,7 @@ https://protoyuya.github.io/sim/
 - Render the sound to a file without a browser (Node 22 or later):
   ```bash
   node tools/render_audio.mjs --engine s54 --out s54.wav
-  node tools/render_audio.mjs --engine gt3_flat6 --gearbox porsche_cup6 --listener driver_seat --out cup.wav
+  node tools/render_audio.mjs --engine gt3_cup --listener driver_seat --out cup.wav
   node tools/render_audio.mjs --engine nascar_cup --flyby --out flyby.wav
   node tools/render_audio.mjs --engine coyote_v8 --muffler straight --listener driver_seat --echo 0
   ```

@@ -88,6 +88,7 @@ export const ENGINES = {
     compressionRatio: 13.3,
     curbWeightKg: 1435,
     tireGrip: 1.32, // 992 GT3 rear-engine Cup 2 traction -> authentic ~3.2s 0-60 MPH
+    wheelRadiusM: 0.35, // 315/30 ZR 21 is 0.361 m; a little less under load
     strokeCycle: 720,
     firingAngles: [0, 120, 240, 360, 480, 600],
     idleRpm: 900,
@@ -105,10 +106,47 @@ export const ENGINES = {
       defaultMuffler: 'stock',
       defaultTransmission: 'porsche_pdk7',
       defaultFlywheel: 'dual_mass',
-      defaultAero: 'gt_track',
+      defaultAero: 'porsche_gt3',
     },
     description:
       'Motorsport-derived 9,000 RPM naturally aspirated flat-six with razor-sharp throttle response and a howling titanium shriek.',
+  },
+
+  gt3_cup: {
+    id: 'gt3_cup',
+    carName: 'Porsche 911 GT3 Cup',
+    name: 'Porsche 4.0L Flat-6 (992 Cup)',
+    layout: 'Flat-6',
+    displacement: '4.0L',
+    cylinders: 6,
+    boreMm: 102.0,
+    strokeMm: 81.5,
+    rodLenMm: 138.0,
+    compressionRatio: 13.3, // as in the road car: Porsche does not give the Cup's
+    curbWeightKg: 1260,
+    tireGrip: 1.5, // slicks
+    wheelRadiusM: 0.345, // 31/71-18 is 0.355 m; a little less under load
+    strokeCycle: 720,
+    firingAngles: [0, 120, 240, 360, 480, 600],
+    idleRpm: 1100, // estimated
+    redlineRpm: 8750,
+    tachMax: 10000,
+    published: { hp: 503, hpRpm: 8400, nm: 470, nmRpm: 6150 }, // 375 kW
+    sound: {
+      mechanicalWhine: 0.26,
+      runnerLenM: [0.46, 0.46],
+      primaryDiaMm: 48.0,
+      pipeLenM: 1.25,
+      defaultIntake: 'stock',
+      defaultHeaders: 'equal',
+      defaultMidpipe: 'sport_cat', // the rules ask for a racing converter
+      defaultMuffler: 'straight', // the exhaust without a silencer, as in the Supercup
+      defaultTransmission: 'porsche_cup6',
+      defaultFlywheel: 'carbon',
+      defaultAero: 'porsche_cup',
+    },
+    description:
+      'The one-make race car built from the 992 GT3 (2021 to 2025): 1,260 kg on slicks, a 6-speed dog-box with straight-cut gears, and a racing converter with no muffler behind it.',
   },
 
   jz2_gte: {
@@ -655,9 +693,9 @@ export const TRANSMISSIONS = {
     id: 'bmw_mdct7',
     name: 'BMW 7-Speed M-DCT (E92 M3)',
     type: 'dct',
-    description: 'E92 M3 7-speed dual-clutch (4.81 / 2.59 / 1.70 / 1.28 / 1.00 / 0.84 / 0.67) with ferocious downshift blips.',
-    gears: [0, 4.81, 2.59, 1.7, 1.28, 1.0, 0.84, 0.67],
-    reverseRatio: 4.17,
+    description: 'E92 M3 7-speed dual-clutch (4.78 / 3.06 / 2.15 / 1.68 / 1.39 / 1.20 / 1.00) with ferocious downshift blips.',
+    gears: [0, 4.78, 3.056, 2.153, 1.678, 1.39, 1.203, 1.0], // BMW's technical data
+    reverseRatio: 4.454,
     finalDrive: 3.15,
     shiftTimeMs: 65,
     gearWhine: 0.09,
@@ -766,7 +804,7 @@ export const TRANSMISSIONS = {
     id: 'porsche_cup6',
     name: 'Porsche GT3 Cup Dog-Box (6-Speed Sequential, Straight-Cut)',
     type: 'sequential',
-    cars: ['gt3_flat6'],
+    cars: ['gt3_cup', 'gt3_flat6'],
     description: 'The gearbox of the 992 GT3 Cup race car, with its real tooth counts (3.15 / 2.35 / 1.85 / 1.50 / 1.25 / 1.07). Straight-cut gears whine, and dog rings bang into gear.',
     gears: [0, 41 / 13, 40 / 17, 37 / 20, 36 / 24, 30 / 24, 30 / 28],
     reverseRatio: 3.0,
@@ -878,13 +916,24 @@ export const AERO_SETUPS = {
     cl: 0.45,
     frontalArea: 2.2,
   },
-  gt_track: {
-    id: 'gt_track',
-    name: 'GT3 High-Downforce Wing & Diffuser',
-    description: 'Massive cornering downforce (Cl 1.15) and noticeable high-speed aero drag (Cd 0.48).',
-    cd: 0.48,
-    cl: 1.15,
-    frontalArea: 2.32,
+  // Drag from Porsche's technical data. The lift is an estimate for the wing's road setting: about 230 kg at
+  // 200 km/h, against 385 kg in its steepest.
+  porsche_gt3: {
+    id: 'porsche_gt3',
+    name: 'Porsche 992 GT3 (OEM)',
+    description: 'Swan-neck wing and diffuser in the road setting (Cd 0.35, Cl 0.58).',
+    cd: 0.35,
+    cl: 0.58,
+    frontalArea: 2.06,
+  },
+  // Estimated: Porsche only says that it has more downforce than the car before it.
+  porsche_cup: {
+    id: 'porsche_cup',
+    name: 'Porsche 992 GT3 Cup',
+    description: 'Wider body and a large fixed wing (Cd 0.42, Cl 1.10).',
+    cd: 0.42,
+    cl: 1.1,
+    frontalArea: 2.1,
   },
   stock_car: {
     id: 'stock_car',

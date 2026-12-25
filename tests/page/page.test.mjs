@@ -192,7 +192,7 @@ test('phone tabs show one part of the page each, and choosing a car goes back to
     }
   }
   await page.locator('#carBtn').tap();
-  await page.locator('.engine-card').nth(3).tap();
+  await page.locator('.engine-card[data-engine-id="jz2_gte"]').tap();
   assert.ok(await page.locator('#throttlePedal').isVisible());
   assert.equal(await text(page, 'carBtnName'), 'Toyota Supra');
 });

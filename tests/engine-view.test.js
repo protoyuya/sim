@@ -24,7 +24,7 @@ function record(engineId, throttle, seconds) {
 
 const mean = (values) => values.reduce((a, b) => a + b) / values.length;
 const near = (value, target, share, what) => assert.ok(Math.abs(value / target - 1) < share, `${what}: ${value} instead of ${target}`);
-const CARS = ['s54', 'coyote_v8', 'jz2_gte', 'rotary_13b', 'f1_v12_1995', 'ls3_v8', 'nascar_cup'];
+const CARS = ['s54', 'coyote_v8', 'jz2_gte', 'rotary_13b', 'f1_v12_1995', 'ls3_v8', 'nascar_cup', 'gt3_cup'];
 
 test('recording does not change the sound', () => {
   const [a, b] = [-1, 0].map((watch) => {

@@ -46,6 +46,9 @@ const TUNING = {
     breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.066, friction: 1.28, camPhase: 50 },
   gt3_flat6: { ...ROAD, direct: true, itb: true, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 63, steep: 1.15, block: [1100, 2400, 4300],
     breath: 1.23, runner: 0.5, ivo: 325, evc: 390, ivc: 618, heat: 1.095, friction: 1.28, camPhase: 17 },
+  // Unlike the road car it has a single throttle, in front of a shared plenum.
+  gt3_cup: { ...ROAD, direct: true, fuelCooling: 0.09, driven: 0.82, inertia: 0.19, banks: EVEN_BANKS, pipeMm: 66, steep: 1.2, block: [1100, 2400, 4300],
+    breath: 1.23, runner: 0.32, plenum: 7, ivo: 325, evc: 390, ivc: 606, heat: 1.095, friction: 1.28, camPhase: 17 },
   jz2_gte: { ...ROAD, switchRpm: 4000, shaftHz: 2500, inertia: 0.21, banks: [0], evo: 128, pipeMm: 89, steep: 1.0,
     breath: 0.86, runner: 0.37, ivo: 360, evc: 364, ivc: 600, heat: 0.93, friction: 1.17 },
   coyote_v8: { ...ROAD, direct: true, fuelCooling: 0.07, inertia: 0.24, banks: CROSS_PLANE, evo: 118, burnVar: 0.05, pipeMm: 68, steep: 0.9,
@@ -109,6 +112,7 @@ const LAYOUT = {
   s54: { m: 3.6, litres: 20, turns: true },
   s65_v8: { m: 3.6, litres: 12 },
   gt3_flat6: { m: 1.2, litres: 10, valveRpm: 4000 },
+  gt3_cup: { m: 1.2, litres: 10 },
   jz2_gte: { m: 3.5, litres: 22, turns: true },
   coyote_v8: { m: 3.8, litres: 12, turns: true },
   ls3_v8: { m: 3.5, litres: 14, turns: true },
