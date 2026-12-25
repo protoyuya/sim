@@ -171,7 +171,7 @@ for (const device of ['iPhone 13', 'iPhone 13 landscape', 'iPhone SE', 'iPhone S
 
 test('phone tabs show one part of the page each, and choosing a car goes back to driving', async () => {
   const { page } = await browser.open({ device: 'iPhone 13' });
-  const shown = { car: '#enginePresetGrid', tune: '#mufflerSelect', data: '#dynoCanvas', drive: '#throttlePedal' };
+  const shown = { car: '#enginePresetGrid', tune: '#mufflerSelect', engine: '#cutawayCanvas', data: '#dynoCanvas', drive: '#throttlePedal' };
   await page.locator('#startCover').tap();
   await page.locator('#startCover').waitFor({ state: 'hidden' });
   for (const [view, selector] of Object.entries(shown)) {
@@ -205,4 +205,32 @@ test('swiping up past a slider scrolls the page and leaves the slider alone', as
   await page.waitForTimeout(100);
   assert.ok((await page.evaluate(() => scrollY)) > from + 50, 'the page scrolled');
   assert.equal(await slider.inputValue(), '100');
+});
+
+test('the engine view plays on its phone tab, and a tap picks another cylinder', async () => {
+  const { page } = await browser.open({ device: 'iPhone 13' });
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.locator('#startCover').tap();
+  await page.locator('#startCover').waitFor({ state: 'hidden' });
+  await page.locator('#tabBar [data-view="engine"]').tap();
+  await page.waitForFunction(() => /^\d+x slower$/.test(document.getElementById('cutawayRate').textContent));
+  const picture = () => page.locator('#cutawayCanvas').evaluate((el) => el.toDataURL());
+  const before = await picture();
+  await page.waitForTimeout(300);
+  assert.notEqual(await picture(), before, 'it moves');
+
+  // The orange frame around the second cylinder
+  const canvas = page.locator('#cutawayCanvas');
+  const { width, height } = await canvas.boundingBox();
+  const framed = () => canvas.evaluate((el, [x, y]) => {
+    const scale = el.width / el.clientWidth;
+    const [r, g, b] = el.getContext('2d').getImageData(x * scale - 6, y * scale, 12, 1).data.reduce((max, v, i) => { max[i % 4] = Math.max(max[i % 4], v); return max; }, [0, 0, 0, 0]);
+    return r > 200 && g < 200 && b < 120;
+  }, [8 + (width - 16 - 35) / 6 + 7, height - 50]);
+  assert.equal(await framed(), false);
+  await canvas.tap({ position: { x: 90, y: height - 50 } });
+  await page.waitForTimeout(1200);
+  assert.equal(await framed(), true, 'the second cylinder is chosen');
+  assert.deepEqual(errors, []);
 });

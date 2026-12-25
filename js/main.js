@@ -96,6 +96,8 @@ const perfQuarter = document.getElementById('perfQuarter');
 const perfElapsed = document.getElementById('perfElapsed');
 
 // Combustion & ECU Elements
+const cutawayRate = document.getElementById('cutawayRate');
+const cutawayHint = document.getElementById('cutawayHint');
 const cutawaySpeedSelect = document.getElementById('cutawaySpeedSelect');
 const combStatusBadge = document.getElementById('combStatusBadge');
 const combMapVal = document.getElementById('combMapVal');
@@ -131,7 +133,7 @@ function saveSettings() {
       afr: physics.combustion.targetAfr,
       autoTiming: physics.combustion.autoTiming,
       manualTimingDeg: physics.combustion.manualTimingDeg,
-      cutawaySpeed: Number(cutawaySpeedSelect.value),
+      cutawayPlayback: cutawaySpeedSelect.value,
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch (_) {}
@@ -178,9 +180,10 @@ function loadSettings() {
     if (typeof data.afr === 'number') physics.combustion.targetAfr = data.afr;
     if (typeof data.autoTiming === 'boolean') physics.combustion.autoTiming = data.autoTiming;
     if (typeof data.manualTimingDeg === 'number') physics.combustion.manualTimingDeg = data.manualTimingDeg;
-    if (typeof data.cutawaySpeed === 'number') {
-      cutaway.setVisualScale(data.cutawaySpeed);
-      cutawaySpeedSelect.value = String(data.cutawaySpeed);
+    // A paused view would look broken on the next visit
+    if (['auto', 'slow', '0.0333'].includes(data.cutawayPlayback)) {
+      cutaway.setSpeed(data.cutawayPlayback);
+      cutawaySpeedSelect.value = data.cutawayPlayback;
     }
   } catch (_) {}
 }
@@ -404,6 +407,9 @@ function syncUIWithConfig() {
   }
   engineRedlineBadge.textContent = `REDLINE ${physics.engine.redlineRpm.toLocaleString()} RPM`;
   engineDesc.textContent = physics.engine.description;
+  cutawayHint.textContent = physics.engine.strokeCycle === 1080
+    ? 'Boxes 1 to 3 are the faces of the first rotor, 4 to 6 of the second. Pick one to follow its gas.'
+    : 'Cylinders are in firing order. Pick one to look inside it.';
 
   // Selects
   crankField.hidden = !physics.crank;
@@ -533,7 +539,7 @@ function initControls() {
 
   // Combustion & ECU Controls
   cutawaySpeedSelect.addEventListener('change', () => {
-    cutaway.setVisualScale(Number(cutawaySpeedSelect.value));
+    cutaway.setSpeed(cutawaySpeedSelect.value);
     saveSettings();
   });
 
@@ -675,6 +681,11 @@ function updateShiftLights() {
   });
 }
 
+function updateCutawayRate() {
+  const rate = cutaway.cycle && cutaway.speed !== '0' ? `${Math.round(cutaway.slowdown)}x slower` : '';
+  if (cutawayRate.textContent !== rate) cutawayRate.textContent = rate;
+}
+
 function updateFlybyUI() {
   const active = physics.flybyPhase !== null;
   if (flybyBtn.classList.contains('active') !== active) {
@@ -712,12 +723,14 @@ function frame(now) {
 
   updatePullButton(); // a pull also ends by itself
 
+  sound.watched = cutaway.watching;
   updateFlybyUI();
   sound.update(physics);
   cluster.speedInTach = PHONE.matches;
   cluster.render(physics, sound.analyser);
   if (isShown(dynoGraph.canvas)) dynoGraph.render(physics);
-  if (isShown(cutaway.canvas)) cutaway.render(dt, physics);
+  cutaway.render(dt, physics, sound.cycle); // looks for itself whether it is on screen
+  updateCutawayRate();
   updateIgnitionUI();
   updateShiftLights();
   updateActiveGearUI();

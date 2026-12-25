@@ -2,6 +2,7 @@
 import { SimCore, BLOCK } from './sim-core.js';
 
 const REPORT_EVERY_BLOCKS = 6; // 16 ms
+const CYCLE_GAP_BLOCKS = 45; // 120 ms between two recorded engine cycles
 const SWAP_GAP_BLOCKS = 30; // 80 ms, so that one crossfade ends before the next begins
 
 class SimProcessor extends AudioWorkletProcessor {
@@ -13,6 +14,8 @@ class SimProcessor extends AudioWorkletProcessor {
     this.flyby = null; // a flyby that waits for the newest engine
     this.sinceSwap = SWAP_GAP_BLOCKS;
     this.sinceReport = 0;
+    this.watched = -1; // cylinder that the page is drawing, or -1
+    this.sinceCycle = 0;
     this.port.onmessage = ({ data }) => this._onMessage(data);
   }
 
@@ -21,6 +24,7 @@ class SimProcessor extends AudioWorkletProcessor {
     if (!this.sim) return;
     if (msg.spec) this.next = msg;
     if (msg.controls) this.sim.setControls(msg.controls);
+    if (msg.watch !== undefined) this.watched = msg.watch;
     if (msg.stopCar) {
       this.flyby = null;
       this.sim.stopCar();
@@ -53,11 +57,20 @@ class SimProcessor extends AudioWorkletProcessor {
         right[at + i] = samples[2 * i + 1];
       }
     }
+    this._recordCycle();
     if (++this.sinceReport >= REPORT_EVERY_BLOCKS) {
       this.sinceReport = 0;
       this.port.postMessage({ telemetry: this.sim.telemetry(), trace: this.sim.trace() });
     }
     return true;
+  }
+
+  _recordCycle() {
+    this.sim.watch(++this.sinceCycle >= CYCLE_GAP_BLOCKS ? this.watched : -1);
+    const cycle = this.sim.cycle();
+    if (!cycle) return;
+    this.sinceCycle = 0;
+    this.port.postMessage({ cycle }, [cycle.buffer]);
   }
 }
 

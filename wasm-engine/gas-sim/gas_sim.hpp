@@ -379,6 +379,7 @@ public:
     }
 
 private:
+    friend class Recorder;                      // recorder.hpp
     static constexpr int MODES = 6;             // ways the block and its covers ring
     struct Cylinder {
         CylSpec s{};
@@ -964,11 +965,16 @@ private:
         for (int k = 0; k < MODES; ++k) tick[k] += force * c.ring[k];
     }
     // The metal parts of one cylinder that knock against each other. a: 0..720, 0 = firing TDC.
+    // When the injectors open and shut, in degrees after firing TDC.
+    std::pair<double, double> injection() const {
+        const double at = spec.direct ? 440 : 250;
+        return {at, at + 6 * 0.0015 * rpm() + 200 * (rpm() / spec.redline) * clampd(pPlenum / PATM, 0, 1)};
+    }
     void clatter(const Cylinder& c, double a) {
         const double prev = c.lastPh < 0 ? c.lastPh + 720 : c.lastPh, n = rpm() / spec.redline;
         // An injector's needle opens and shuts just as hard at every speed, so it is what ticks at idle.
         if (fuelCut < 0.5 && spark) {
-            const double at = spec.direct ? 440 : 250, shut = at + 6 * 0.0015 * rpm() + 200 * n * clampd(pPlenum / PATM, 0, 1);
+            const auto [at, shut] = injection();
             const double force = spec.direct ? 0.16 : 0.07;
             if (passed(prev, a, at)) hit(c, force * 0.6);
             if (passed(prev, a, shut)) hit(c, force);

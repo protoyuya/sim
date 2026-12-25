@@ -798,11 +798,61 @@ kbd {
 
 .combustion-panel canvas {
   width: 100%;
-  height: 210px;
+  height: 440px; /* set by viewHeight() in js/ui/engine-layout.js once it is drawn */
   display: block;
-  border-radius: 8px;
-  border: 1px solid #1e2638;
-  margin-bottom: 10px;
+}
+
+.combustion-panel .panel-header {
+  flex-wrap: wrap;
+}
+
+.cutaway-rate {
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.cutaway-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 8px 0 14px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.cutaway-hint {
+  flex-basis: 100%;
+}
+
+.key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.key-air {
+  background: #63b3ff;
+}
+
+.key-fuel {
+  background: #57e389;
+}
+
+.key-burnt {
+  width: 34px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #aa483a, #de542c, #ff8a32, #ffc85c, #fff4ce);
+}
+
+.key-wave {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  vertical-align: middle;
+  background: var(--accent);
 }
 
 .comb-metrics {
@@ -911,7 +961,6 @@ kbd {
     display: revert;
   }
   .brand,
-  #blipBtn,
   .gear-grid,
   .pedals-hint,
   .pedals-panel .panel-header > span,
@@ -971,7 +1020,7 @@ kbd {
     inset: auto 0 0 0;
     z-index: 10;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     background: var(--surface);
     border-top: 1px solid var(--border-hi);
     padding-bottom: env(safe-area-inset-bottom);
@@ -1020,10 +1069,12 @@ kbd {
   body:not([data-view="car"]) [data-tab="car"],
   body:not([data-view="tune"]) [data-tab="tune"],
   body:not([data-view="data"]) [data-tab="data"],
-  body:not([data-view="drive"]) :is(.shift-lights, .gauges-row, .pedals-panel, .paddle-row, #startCover, #listenerSelect, #demoPullBtn, #flybyBtn),
+  body:not([data-view="engine"]) :is([data-tab="engine"], #blipBtn),
+  body:not([data-view="drive"]) :is(.shift-lights, .gauges-row, .pedals-panel, .paddle-row, #startCover, #listenerSelect, #flybyBtn),
+  body:not(:is([data-view="drive"], [data-view="engine"])) #demoPullBtn,
   body[data-view="drive"] :is(.shifter-panel > .panel-header, .assist-toggles),
   body:not([data-view="tune"]) :is(#volumeSlider, #unitToggleBtn, #resetBtn),
-  body:is([data-view="car"], [data-view="data"]) .controls-row {
+  body:is([data-view="car"], [data-view="engine"], [data-view="data"]) .controls-row {
     display: none;
   }
 
@@ -1049,12 +1100,23 @@ kbd {
     :is(#unitToggleBtn, #resetBtn) {
       order: 2;
     }
-    /* The parts come before the switches and the engine tuning */
+    /* The parts come before the switches */
     .controls-row {
       order: 1;
     }
-    .combustion-panel {
-      order: 2;
+    /* The pedals are on another screen, so these make the engine work while you look inside it */
+    :is(#blipBtn, #demoPullBtn) {
+      order: 1;
+      flex: 1;
+      justify-content: center;
+    }
+    @media (orientation: portrait) {
+      :is(#blipBtn, #demoPullBtn) {
+        flex-basis: 40%;
+      }
+      #carBtn {
+        flex-basis: 120px;
+      }
     }
   }
   .volume-group {

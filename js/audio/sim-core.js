@@ -92,4 +92,15 @@ export class SimCore {
   trace() {
     return new Float32Array(this.wasm.memory.buffer, this.wasm.trace_ptr(), 72).slice();
   }
+
+  // Record what happens in one cylinder and in the pipes it breathes through, cycle after cycle; -1 = none.
+  watch(cylinder) {
+    this.wasm.watch(cylinder);
+  }
+
+  // The newest recorded cycle, for EngineCycle, or null if none was completed since the last call.
+  cycle() {
+    const size = this.wasm.cycle_size();
+    return size ? new Float32Array(this.wasm.memory.buffer, this.wasm.cycle_ptr(), size).slice() : null;
+  }
 }

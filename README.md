@@ -25,10 +25,12 @@ A browser-based simulator of car engines and the sound they make. Pick a car, ch
   - Loudness is real as well: a straight pipe, an open airbox or full throttle is louder than stock or idle. Half of the difference is taken out so that speakers can play it.
   - Valves, injectors, pistons and the cam drive each knock on the block at their own moment. The turbo is spun by the exhaust, needs time to build boost, and lets it out when you lift off; the Supra and the RX-7 have a second one that joins at higher revs.
 - **Seven listening positions**: engine bay, driver's seat, right behind the exhaust, far behind trackside, and standing 3 m behind, beside or in front of the car.
-- **Live 4-Stroke Combustion View**:
-  - Air, fuel and spark timing (Auto ECU or Manual), knock and misfires, and an animated Cylinder #1 with its pressure trace, all read from the running simulation.
+- **Inside the Engine**:
+  - A moving cutaway that replays the simulation's own engine cycles in slow motion: air and fuel drawn in, spark, flame, and burnt gas leaving through the headers, converter and muffler. Pick any cylinder. The RX-7 is drawn as a rotary.
+  - The dots move at the simulated speed of the gas and are as dense as the gas is, so a closed throttle visibly starves the engine. The pipes and the orange line show the pressure waves that make the sound.
+  - Fuel mixture and spark timing (Auto ECU or Manual), with knock and misfires.
 - **Trackside flyby**: the chosen car, with the parts that are fitted, passes 8 m in front of you at full throttle. The sound takes as long to reach you as in reality, and that is what makes the pitch drop. It swings from the nose of the car to the tailpipes, bounces off the asphalt, and loses its highs with distance. It fades by a fifth less in decibels than in reality, so that speakers can play it.
-- **Phone screen**: gauge, shifters and pedals share one screen, upright or sideways, with tabs for the car, the parts and the measurements.
+- **Phone screen**: gauge, shifters and pedals share one screen, upright or sideways, with tabs for the car, the parts, the inside of the engine and the measurements.
 - **Driving**: tactile analog pedals (drag, scroll wheel, Hold Gas lock, keyboard, Gamepad API), an automated Dyno Pull, and a measured 0–60 MPH / 0–100 KM/H / 1/4-mile timer.
 
 ## Live Demo (GitHub Pages)
@@ -38,6 +40,7 @@ https://protoyuya.github.io/sim/
 - `wasm-engine/gas-sim/`: the simulation, adapted from [Firing Order](https://github.com/Meenic/firing-order). `gas_sim.hpp` is the engine and the microphones, `drivetrain.hpp` the clutch, gearbox, tyres and car. Rebuild `wasm-engine/pkg/gas_sim.wasm` with `pip install ziglang==0.17.1 && wasm-engine/gas-sim/build.sh`.
 - `js/audio/sim-spec.js`: turns a car and its parts into the simulation's numbers. Tune the cars there. Cam timing, pipe sizes and friction are estimates, fitted to the quoted power and torque.
 - `js/audio/sound-engine.js` runs the simulation on the sound thread (`sim-worklet.js`) and measures each new build in the background (`dyno-worker.js`).
+- The engine view: `recorder.hpp` copies one engine cycle out of the simulation without touching it, `js/audio/engine-cycle.js` reads that recording, `js/ui/engine-layout.js` places the parts to scale, `js/ui/gas-flow.js` moves the dots and `js/ui/engine-cutaway.js` draws. Pipes are drawn at half the scale of the cylinder, and gas is coloured by temperature although most of it would not glow.
 - `wasm-engine/gas-sim/flyby.hpp` is the listener beside the track, and `js/flyby.js` picks each car's speed and gear for it. Where the engine and tailpipes sit in each car is an estimate.
 - `js/physics.js` holds the pedals, the chosen parts, and what the simulation reports back to the page.
 - Render the sound to a file without a browser (Node 22 or later):
@@ -57,7 +60,7 @@ Then open `http://127.0.0.1:8080` in your browser and click **START ENGINE**.
 ```bash
 npm test
 ```
-Needs Node 20 or newer and no install. It starts and drives every car, compares its power with the real one, and checks the gearbox, the ECU settings and the driving keys. It takes about a minute.
+Needs Node 20 or newer and no install. It starts and drives every car, compares its power with the real one, and checks the gearbox, the ECU settings, the engine view and the driving keys. It takes about a minute.
 
 ```bash
 npm run test:page

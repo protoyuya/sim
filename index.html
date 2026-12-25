@@ -233,21 +233,29 @@
         </div>
 
         <!-- 4-Stroke Combustion Chamber & ECU Simulation -->
-        <div class="panel combustion-panel" data-tab="tune">
+        <div class="panel combustion-panel" data-tab="engine">
           <div class="panel-header">
-            <span>COMBUSTION AND ENGINE TUNING</span>
+            <span>INSIDE THE ENGINE</span>
             <div class="comb-header-right">
-              <select id="cutawaySpeedSelect" class="styled-select select-compact" title="Visual animation speed">
-                <option value="0.035" selected>1/30x Slow-Mo</option>
-                <option value="0.012">1/80x Ultra-Slow</option>
-                <option value="0.1">1/10x Fast</option>
-                <option value="1">1x Real-Time</option>
+              <span id="cutawayRate" class="cutaway-rate"></span>
+              <select id="cutawaySpeedSelect" class="styled-select select-compact" aria-label="Speed of the engine view">
+                <option value="auto" selected>Slow motion</option>
+                <option value="slow">Slower</option>
+                <option value="0.0333">1/30 speed</option>
+                <option value="0">Pause</option>
               </select>
               <span id="combStatusBadge" class="mono-pill">OPTIMAL</span>
             </div>
           </div>
 
-          <canvas id="cutawayCanvas"></canvas>
+          <canvas id="cutawayCanvas" role="img" aria-label="Moving cutaway of the engine: air and fuel go in, burn, and leave through the exhaust"></canvas>
+          <div class="cutaway-legend">
+            <span><i class="key key-air"></i>Air</span>
+            <span><i class="key key-fuel"></i>Fuel</span>
+            <span><i class="key key-burnt"></i>Burnt gas, cool to hot</span>
+            <span><i class="key key-wave"></i>Pressure wave in the exhaust</span>
+            <span id="cutawayHint" class="cutaway-hint"></span>
+          </div>
 
           <div class="comb-metrics">
             <div class="metric-box">
@@ -399,6 +407,7 @@
       <button data-view="drive">Drive</button>
       <button data-view="car">Car</button>
       <button data-view="tune">Tune</button>
+      <button data-view="engine">Engine</button>
       <button data-view="data">Data</button>
     </nav>
   </div>
