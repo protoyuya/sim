@@ -1,17 +1,18 @@
 // Renders the car's sound to a WAV file without a browser, with the same simulation as the page.
 //   node tools/render_audio.mjs --engine s54 --listener behind_car --out s54.wav
+//   node tools/render_audio.mjs --engine ls3_v8 --crank flat_plane --out corvette-flat.wav
 //   node tools/render_audio.mjs --engine s54 --echo 0        (without the recorded exhaust echo)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { CarRig } from './car-rig.mjs';
 import { ECHO_MIX, normalizeEcho } from '../js/audio/sound-engine.js';
 
-const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener'];
+const names = ['engine', 'seconds', 'out', 'echo', 'intake', 'headers', 'midpipe', 'muffler', 'listener', 'crank'];
 const { values: args } = parseArgs({ options: Object.fromEntries(names.map((n) => [n, { type: 'string' }])) });
 const RATE = 48000;
 const engineId = args.engine || 's54';
 const parts = {};
-for (const name of ['intake', 'headers', 'midpipe', 'muffler', 'listener']) {
+for (const name of ['crank', 'intake', 'headers', 'midpipe', 'muffler', 'listener']) {
   if (args[name]) parts[`${name}Id`] = args[name];
 }
 
