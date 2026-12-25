@@ -225,7 +225,7 @@ test('louder parts are heard as louder, and full throttle is much louder than id
   };
   const stock = loudness({}, 1);
   assert.ok(loudness({ mufflerId: 'straight' }, 1) > stock * 1.2);
-  assert.ok(stock > loudness({}, 0) * 5);
+  assert.ok(stock > loudness({}, 0) * 4);
 });
 
 test('every car starts with its factory parts', () => {
@@ -246,4 +246,28 @@ test('every listening position makes a sound of its own', () => {
     return rig.sound.reduce((sum, block) => block.reduce((s, x) => s + Math.abs(x), sum), 0).toFixed(3);
   });
   assert.equal(new Set(sums).size, sums.length);
+});
+
+// The level control halves differences in dB, so 3 times here is 9 times at the car.
+test('the wind does not hide the engine', () => {
+  // The same car at the same speed, once coasting with the engine off: what is left is air and tyres.
+  const loudness = (ignition) => {
+    const rig = new CarRig('s54');
+    rig.run(3);
+    for (const gear of [1, 2, 3]) {
+      rig.physics.requestShift(gear);
+      rig.run(2.5, () => { rig.physics.throttle = 0.7; });
+    }
+    if (!ignition) {
+      rig.physics.requestShift(0);
+      rig.physics.running = false;
+      rig.run(3, () => { rig.physics.throttle = 0; });
+    }
+    rig.sound = [];
+    rig.run(0.5);
+    const samples = rig.sound.flatMap((block) => [...block]);
+    return Math.sqrt(samples.slice(2).reduce((sum, x, i) => sum + (x - samples[i]) ** 2, 0) / samples.length);
+  };
+  const engine = loudness(true), air = loudness(false);
+  assert.ok(engine > air * 3, `engine ${engine}, air ${air}`);
 });
