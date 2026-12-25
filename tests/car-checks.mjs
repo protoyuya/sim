@@ -8,11 +8,12 @@ const POWER_TOLERANCE = 0.08;
 const off = (value, target) => Math.abs(value / target - 1);
 const range = (values) => [Math.min(...values), Math.max(...values)];
 
-export function checkCar(engineId) {
+export function checkCar(engineId, parts = {}) {
+  const name = [engineId, ...Object.values(parts)].join(' ');
   const { published, idleRpm, redlineRpm } = ENGINES[engineId];
 
-  test(`${engineId}: power and torque are close to the real engine`, () => {
-    const rig = new CarRig(engineId);
+  test(`${name}: power and torque are close to the real engine`, () => {
+    const rig = new CarRig(engineId, parts);
     const hp = (rig.torqueAt(published.hpRpm) * published.hpRpm) / 7127;
     assert.ok(off(hp, published.hp) < POWER_TOLERANCE, `${hp.toFixed(0)} hp instead of ${published.hp}`);
     if (!published.nm) return;
@@ -20,8 +21,8 @@ export function checkCar(engineId) {
     assert.ok(off(nm, published.nm) < POWER_TOLERANCE, `${nm.toFixed(0)} Nm instead of ${published.nm}`);
   });
 
-  test(`${engineId}: starts, idles, stops at the redline, launches and comes back to idle`, () => {
-    const rig = new CarRig(engineId);
+  test(`${name}: starts, idles, stops at the redline, launches and comes back to idle`, () => {
+    const rig = new CarRig(engineId, parts);
     const { physics } = rig;
     rig.run(3);
     assert.equal(physics.status, 'running');

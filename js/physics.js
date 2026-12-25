@@ -3,6 +3,7 @@
 // sound, the torque and the speed all come from the same gas (see js/audio/sound-engine.js).
 import {
   ENGINES,
+  CRANKS,
   INTAKES,
   EXHAUST_HEADERS,
   EXHAUST_MIDPIPES,
@@ -35,6 +36,7 @@ export class DrivetrainPhysics {
   constructor() {
     this.config = {
       engineId: 's54',
+      crankId: null, // only for engines with a choice of crank
       intakeId: 'stock',
       headersId: 's54_us',
       midpipeId: 'stock_cat',
@@ -114,6 +116,9 @@ export class DrivetrainPhysics {
   get engine() {
     return ENGINES[this.config.engineId];
   }
+  get crank() {
+    return CRANKS[this.config.crankId] || null;
+  }
   get intake() {
     return INTAKES[this.config.intakeId];
   }
@@ -181,6 +186,7 @@ export class DrivetrainPhysics {
     const trans = TRANSMISSIONS[eng.sound.defaultTransmission];
     Object.assign(this.config, {
       engineId,
+      crankId: eng.cranks?.[0] ?? null,
       intakeId: eng.sound.defaultIntake,
       headersId: eng.sound.defaultHeaders,
       midpipeId: eng.sound.defaultMidpipe,
@@ -219,7 +225,7 @@ export class DrivetrainPhysics {
     const ratio = Math.abs(this.getGearRatio(gear));
     if (ratio <= 0) return 0;
     const wheelRpm = this.engine.redlineRpm / (ratio * this.config.finalDrive);
-    const speedMps = (wheelRpm / 60) * (2 * Math.PI * WHEEL_RADIUS_M);
+    const speedMps = (wheelRpm / 60) * (2 * Math.PI * (this.engine.wheelRadiusM || WHEEL_RADIUS_M));
     return unit === 'kmh' ? speedMps * 3.6 : speedMps * MPH;
   }
 
