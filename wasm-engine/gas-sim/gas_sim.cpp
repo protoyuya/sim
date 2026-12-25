@@ -21,6 +21,7 @@ float  out[BLOCK * 2];
 std::unique_ptr<gas::Engine> engine, old;
 gas::Studio studio;
 int fade = 0;
+double passAt = 0;                                // where the flyby listener stands, on the car's own distance
 double clockS = 0;
 
 struct Spec { gas::EngineSpec engine; gas::CarSpec car; };
@@ -102,7 +103,22 @@ EXPORT(load) void load(int keep) {
 }
 
 EXPORT(shift) void shift(int gear) { if (engine) engine->car.shift(gear, engine->controls); }
-EXPORT(stop_car) void stopCar() { if (engine) engine->car.reset(); }
+EXPORT(stop_car) void stopCar() {
+    if (!engine) return;
+    if (studio.flyby.active) engine->settle();    // the listener was far away, and now hears an idle
+    else engine->car.reset();
+    studio.flyby.active = false;
+}
+
+// The car passes someone beside the track at full throttle. It starts `lead` metres before them, at `speed` in
+// m/s. The last two say how far the engine and the tailpipes are ahead of the middle of the car. stop_car() ends it.
+EXPORT(flyby) void flyby(double speed, int gear, double lead, double engineAhead, double exhaustAhead) {
+    if (!engine) return;
+    old.reset(); fade = 0;
+    engine->rollIn(speed, gear);
+    passAt = lead;
+    studio.flyby.start(engineAhead, exhaustAhead);
+}
 
 // Render up to 128 frames of interleaved stereo at 48 kHz, which also moves the car on by that much time.
 EXPORT(render) float* render(int frames) {
@@ -115,6 +131,7 @@ EXPORT(render) float* render(int frames) {
     studio.volume = controlBuf[8];
     studio.mic = static_cast<int>(controlBuf[9]);
     if (engine->asleep() && !engine->controls.ignition) { old.reset(); fade = 0; return out; }
+    studio.carX = engine->car.distance - passAt; studio.carV = engine->car.vel;
     studio.render(out, frames, [](double* x) {
         engine->step(x[0], x[1], x[2], x[3]); x[4] = engine->road;
         if (fade > 0) {

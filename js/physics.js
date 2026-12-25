@@ -14,6 +14,7 @@ import {
 } from './presets.js';
 import { TELEMETRY, MICS } from './audio/sim-core.js';
 import { WHEEL_RADIUS_M } from './audio/sim-spec.js';
+import { planFlyby } from './flyby.js';
 
 const MPH = 2.236936; // per m/s
 const TARGET_60_MPH_MPS = 60 / MPH;
@@ -67,6 +68,10 @@ export class DrivetrainPhysics {
     this.demoPullActive = false;
     this.demoPullPhase = 'idle';
     this.demoPullSec = 0;
+
+    // A pass by someone beside the track: null, 'waiting' for the simulation, 'starting' or 'passing'
+    this.flybyPhase = null;
+    this.flybyPlan = null;
 
     // ---- what the simulation reports ----
     // 'off' before the first start and with the ignition off, then 'loading', 'cranking', 'running'.
@@ -152,6 +157,7 @@ export class DrivetrainPhysics {
 
   reset() {
     this.stopDemoPull();
+    this.stopFlyby();
     this.throttle = 0;
     this.brake = 0;
     this.clutch = 0;
@@ -186,6 +192,7 @@ export class DrivetrainPhysics {
     const eng = ENGINES[engineId];
     if (!eng) return;
     this.stopDemoPull();
+    this.stopFlyby();
     this._standStill(); // the old car must not drive on into the new car's timer
     this.resetTuning();
     const trans = TRANSMISSIONS[eng.sound.defaultTransmission];
@@ -212,7 +219,9 @@ export class DrivetrainPhysics {
 
   setIgnition(on) {
     this.running = on;
-    if (!on) this.stopDemoPull();
+    if (on) return;
+    this.stopDemoPull();
+    this.stopFlyby();
   }
 
   setTransmission(transId) {
@@ -277,6 +286,7 @@ export class DrivetrainPhysics {
   // Launch control, then up to 4th gear at the redline, and back down to a stop.
   startDemoPull() {
     this.setIgnition(true);
+    this.stopFlyby();
     this._standStill();
     this.demoPullActive = true;
     this.demoPullPhase = 'launch';
@@ -292,10 +302,66 @@ export class DrivetrainPhysics {
     this.demoPullPhase = 'idle';
   }
 
+  // The pedals and gears are being worked by the page.
+  get automated() {
+    return this.demoPullActive || this.flybyPhase !== null;
+  }
+
+  // Drives the car past someone beside the track at full throttle.
+  startFlyby() {
+    this.stopDemoPull();
+    this._standStill();
+    this.running = true;
+    this.throttle = 0;
+    this.brake = 0;
+    this.clutch = 0;
+    this.flybyPhase = 'waiting';
+  }
+
+  // The sound engine calls this when the simulation is ready for the car to come. Returns what to simulate.
+  beginFlyby() {
+    this.flybyPlan = planFlyby(this);
+    this.flybyPhase = 'starting';
+    this._stopping = false;
+    this.throttle = 1;
+    return this.flybyPlan;
+  }
+
+  // Ends with the car standing still where the driver listens.
+  stopFlyby() {
+    if (!this.flybyPhase) return;
+    if (this.flybyPhase !== 'waiting') this._standStill();
+    this.flybyPhase = null;
+    this.throttle = 0;
+  }
+
+  // Metres until the car passes the listener, negative afterwards, or null when there is no flyby.
+  get flybyAheadM() {
+    return this.flybyPhase === 'passing' ? this.flybyPlan.leadM - this._distanceM : null;
+  }
+
   // Once per frame, before the sound engine passes the pedals on to the simulation.
   step(dt) {
     this._targetAgeSec += dt;
     if (this.demoPullActive) this._stepDemoPull(dt);
+    if (this.flybyPhase === 'passing') this._stepFlyby();
+  }
+
+  _stepFlyby() {
+    if (this._distanceM > this.flybyPlan.endM) {
+      this.stopFlyby();
+      return;
+    }
+    const revs = this.rpm / this.engine.redlineRpm;
+    const settled = !this.shifting && this._targetAgeSec > SHIFT_MEMORY_SEC;
+    this.throttle = 1;
+    if (this.gear < this.getMaxGear()) {
+      if (revs >= 0.97 && settled) this.shiftUp();
+    } else {
+      // No gear left: hold it just below the limiter. The road speed is steadier than the revs.
+      const share = this.getSpeedMph() / this.getGearMaxSpeed(this.gear);
+      this.throttle = Math.max(0.1, Math.min(1, (0.98 - share) / 0.05));
+    }
   }
 
   _stepDemoPull(dt) {
@@ -346,7 +412,7 @@ export class DrivetrainPhysics {
       brake: this.brake,
       clutch: this.clutch,
       ignition: this.running,
-      autoClutch: this.config.autoClutch || this.demoPullActive,
+      autoClutch: this.config.autoClutch || this.automated,
       autoBlip: this.config.autoBlip,
       afr: targetAfr,
       advanceDeg: autoTiming ? -1 : manualTimingDeg,
@@ -360,6 +426,10 @@ export class DrivetrainPhysics {
     const get = (name) => telemetry[T[name]];
     if (this._stopping && Math.abs(get('speedMps')) > 1) return;
     this._stopping = false;
+    if (this.flybyPhase === 'starting') {
+      if (get('speedMps') < this.flybyPlan.speedMps / 2) return; // from before it started
+      this.flybyPhase = 'passing';
+    }
     const clockS = get('clockS');
     if (this._clockS === null || clockS < this._clockS) this._clockS = clockS;
     const dt = clockS - this._clockS;
@@ -377,7 +447,7 @@ export class DrivetrainPhysics {
     this.dragN = get('dragN');
     this.downforceN = get('downforceN');
 
-    this._stepPerfTimer(dt, get('speedMps'), get('distanceM'));
+    if (!this.flybyPhase) this._stepPerfTimer(dt, get('speedMps'), get('distanceM')); // a flyby starts at speed
     this.speedMps = get('speedMps');
     this._distanceM = get('distanceM');
     this._readCylinder(get, trace);

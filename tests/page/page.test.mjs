@@ -77,6 +77,17 @@ test('with the engine off, Blip and Dyno Pull start it, and switching off ends a
   await waitForText(page, 'demoPullBtn', 'Dyno Pull 1→4');
 });
 
+test('changing gear or switching the engine off ends a flyby', async () => {
+  const { page } = await browser.open();
+  await startEngine(page);
+  for (const end of [() => page.keyboard.press('KeyE'), () => page.locator('#ignitionBtn').click()]) {
+    await page.locator('#flybyBtn').click();
+    await waitForText(page, 'flybyBtn', 'Stop Flyby');
+    await end();
+    await waitForText(page, 'flybyBtn', 'Flyby');
+  }
+});
+
 test('scrolling over a pedal scrolls the page, and the wheel works on a clicked pedal', async () => {
   const { page } = await browser.open();
   await page.evaluate(() => scrollTo(0, 9999));

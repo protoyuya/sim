@@ -41,6 +41,7 @@ const loadErrorText = document.getElementById('loadErrorText');
 const loadRetryBtn = document.getElementById('loadRetryBtn');
 const blipBtn = document.getElementById('blipBtn');
 const demoPullBtn = document.getElementById('demoPullBtn');
+const flybyBtn = document.getElementById('flybyBtn');
 const resetBtn = document.getElementById('resetBtn');
 const muteBtn = document.getElementById('muteBtn');
 const volumeSlider = document.getElementById('volumeSlider');
@@ -235,10 +236,15 @@ function updatePullButton() {
   setText(demoPullBtn, physics.demoPullActive ? 'Stop Pull' : 'Dyno Pull 1→4');
 }
 
-// The driver changing gear takes over from an automatic pull.
+// The driver using a pedal or changing gear ends an automatic pull or flyby.
+function takeOver() {
+  physics.stopFlyby();
+  if (physics.demoPullActive) stopPull();
+}
+
 function driverShift(shift) {
   ensureAudioStarted();
-  if (physics.demoPullActive) stopPull();
+  takeOver();
   shift();
 }
 
@@ -261,7 +267,7 @@ const pedals = new PedalController({
   onUserInteract: (pedal) => {
     if (pedal === 'throttle') startEngine();
     else ensureAudioStarted();
-    if (physics.demoPullActive) stopPull();
+    takeOver();
   },
 });
 
@@ -561,6 +567,11 @@ function initControls() {
     updatePullButton();
   });
 
+  flybyBtn.addEventListener('click', async () => {
+    if (physics.flybyPhase) physics.stopFlyby();
+    else if (await startEngine()) physics.startFlyby();
+  });
+
   resetBtn.addEventListener('click', () => {
     blipTimer = 0;
     pedals.reset();
@@ -639,6 +650,23 @@ function updateShiftLights() {
   });
 }
 
+function updateFlybyUI() {
+  const active = physics.flybyPhase !== null;
+  if (flybyBtn.classList.contains('active') !== active) {
+    flybyBtn.classList.toggle('active', active);
+    flybyBtn.textContent = active ? 'Stop Flyby' : 'Flyby';
+    if (!active) syncListenerUI();
+  }
+  if (!active) return;
+  listenerBadge.textContent = 'BESIDE THE TRACK';
+  const metres = physics.flybyAheadM;
+  const text =
+    metres === null
+      ? 'The car is on its way.'
+      : `The car is ${Math.abs(Math.round(metres / 10) * 10)} m ${metres > 0 ? 'away on your left, coming closer' : 'past you, driving off to the right'}.`;
+  if (listenerDesc.textContent !== text) listenerDesc.textContent = text;
+}
+
 // Main 60fps simulation & render loop
 let lastTime = performance.now();
 function frame(now) {
@@ -651,6 +679,7 @@ function frame(now) {
   // Quick throttle blip override
   if (blipTimer > 0) {
     blipTimer -= dt;
+    if (physics.flybyPhase === 'waiting') blipTimer = 0;
     physics.throttle = Math.max(physics.throttle, 0.92);
   }
 
@@ -658,6 +687,7 @@ function frame(now) {
 
   updatePullButton(); // a pull also ends by itself
 
+  updateFlybyUI();
   sound.update(physics);
   cluster.render(physics, sound.analyser);
   dynoGraph.render(physics);
