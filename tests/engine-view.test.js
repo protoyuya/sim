@@ -48,7 +48,7 @@ for (const id of CARS) {
     assert.ok(cycle.cylinder(0, 300).volume < cycle.cylinder(0, 180).volume);
     assert.equal(cycle.cylinder(0, 300).burnt, 0);
     assert.ok(cycle.cylinder(0, 480).burnt > 0.95);
-    assert.ok(Math.max(...[380, 400, 420, 440].map((deg) => cycle.cylinder(0, deg).kelvin)) > 900);
+    assert.ok(cycle.cylinder(0, 440).kelvin > 1.2 * cycle.cylinder(0, 280).kelvin, 'the flame did not heat the gas');
 
     // The header carries away what the cylinders behind it took in
     const out = cycles.map((c) => {
