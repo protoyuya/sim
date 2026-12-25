@@ -1,5 +1,5 @@
 // C interface between the simulation and JavaScript. js/audio/sim-core.js is the other side.
-#include "gas_sim.hpp"
+#include "recorder.hpp"
 
 #include <memory>
 
@@ -20,6 +20,7 @@ float  out[BLOCK * 2];
 
 std::unique_ptr<gas::Engine> engine, old;
 gas::Studio studio;
+gas::Recorder recorder;
 int fade = 0;
 double clockS = 0;
 
@@ -99,6 +100,7 @@ EXPORT(load) void load(int keep) {
     old = std::move(engine);
     engine = std::move(next);
     fade = old ? FADE : 0;
+    recorder.restart();
 }
 
 EXPORT(shift) void shift(int gear) { if (engine) engine->car.shift(gear, engine->controls); }
@@ -117,6 +119,7 @@ EXPORT(render) float* render(int frames) {
     if (engine->asleep() && !engine->controls.ignition) { old.reset(); fade = 0; return out; }
     studio.render(out, frames, [](double* x) {
         engine->step(x[0], x[1], x[2], x[3]); x[4] = engine->road;
+        recorder.look(*engine);
         if (fade > 0) {
             double y[5]; old->step(y[0], y[1], y[2], y[3]); y[4] = old->road;
             const double t = 0.5 - 0.5 * std::cos(gas::PI * fade / FADE);  // share of the old engine
@@ -127,6 +130,12 @@ EXPORT(render) float* render(int frames) {
     if (fade == 0) old.reset();
     return out;
 }
+
+// Record the path of the gas through this cylinder, over and over; -1 = none. See recorder.hpp.
+EXPORT(watch) void watch(int cylinder) { recorder.watch(cylinder); }
+// Number of floats at cycle_ptr() if a cycle was completed since the last call, else 0. Copy them before the next render().
+EXPORT(cycle_size) int cycleSize() { return recorder.take(); }
+EXPORT(cycle_ptr) const float* cyclePtr() { return recorder.data(); }
 
 // Fill the telemetry buffer. Same order as TELEMETRY in js/audio/sim-core.js.
 EXPORT(measure) void measure() {

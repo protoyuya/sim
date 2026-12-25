@@ -26,6 +26,8 @@ export class SoundEngine {
     this._module = null; // promise of the compiled simulation
     this._worker = null;
     this._report = null; // newest telemetry, not yet read by update()
+    this.watched = -1; // cylinder to record for the engine view, or -1 while nobody looks
+    this.cycle = null; // the newest recording, as numbers for EngineCycle
     this._fitted = false; // the simulation has reported at least once
 
     this._measureId = 0;
@@ -64,7 +66,8 @@ export class SoundEngine {
     this.node = new AudioWorkletNode(ctx, 'sim-processor', { numberOfInputs: 0, outputChannelCount: [2] });
     this.node.port.postMessage({ module });
     this.node.port.onmessage = ({ data }) => {
-      this._report = data;
+      if (data.cycle) this.cycle = data.cycle;
+      else this._report = data;
     };
 
     const safety = new DynamicsCompressorNode(ctx, { threshold: -5, knee: 6, ratio: 8, attack: 0.002, release: 0.12 });
@@ -154,6 +157,7 @@ export class SoundEngine {
     if (!this.node || !this._ready) return;
     const { spec, levels, engineId } = this._ready;
     this.node.port.postMessage({ spec, levels, keep: engineId === this._engineOnTrack });
+    if (engineId !== this._engineOnTrack) this.cycle = null;
     this._engineOnTrack = engineId;
     this._ready = null;
   }
@@ -166,6 +170,7 @@ export class SoundEngine {
     }
     this.node.port.postMessage({
       controls: physics.controls(this.muted ? 0 : this.volume),
+      watch: this.watched,
       stopCar: physics.resetRequested,
       shifts: physics.shiftRequests.splice(0),
     });
