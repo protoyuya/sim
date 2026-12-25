@@ -7,8 +7,8 @@ import { DrivetrainPhysics } from '../js/physics.js';
 import { RATE } from '../js/audio/sim-core.js';
 import { checkCar } from './car-checks.mjs';
 
-checkCar('gt3_flat6', { transmissionId: 'porsche_cup6', finalDrive: 3.74 });
-checkCar('s54', { transmissionId: 'quaife_69g' });
+checkCar('gt3_flat6', { transmissionId: 'porsche_cup6', finalDrive: 3.74 }, 3.71);
+checkCar('s54', { transmissionId: 'quaife_69g' }, 5.79);
 
 function fitted(engineId, gearboxId) {
   const physics = new DrivetrainPhysics();
@@ -65,18 +65,19 @@ test('the whine is teeth times turns per second', () => {
   rig.run(2);
   physics.startDemoPull();
   while (physics.demoPullPhase !== 'coast') rig.frame();
-  rig.run(0.5);
+  rig.run(1);
   rig.sound = [];
   const before = physics.rpm;
   rig.run(0.1);
   const turns = (before + physics.rpm) / 2 / 60;
   const samples = rig.sound.flatMap((block) => Array.from(block.filter((_, i) => i % 2 === 0)));
-  // Fourth gear: 24 teeth on a shaft that the bevel gears turn at 15/23 of the engine's speed
-  const mesh = turns * (15 / 23) * 24;
+  // Fourth gear: 24 teeth on a shaft that the bevel gears turn at 15/23 of the engine's speed.
+  // The engine covers the note itself, but its first overtone stands clear.
+  const mesh = 2 * turns * (15 / 23) * 24;
   const loudest = (from, to) => {
     let max = 0;
     for (let hz = mesh * from; hz < mesh * to; hz += 4) max = Math.max(max, note(samples, hz));
     return max;
   };
-  assert.ok(loudest(0.98, 1.02) > 2 * loudest(1.04, 1.07), `no whine at ${mesh.toFixed(0)} Hz`);
+  assert.ok(loudest(0.98, 1.02) > 3 * loudest(1.04, 1.07), `no whine at ${mesh.toFixed(0)} Hz`);
 });
