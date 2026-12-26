@@ -248,7 +248,7 @@ struct EngineSpec {
     double motorW = 0;                           // hybrid motor on the crank
 
     double crackle = 0.0;                        // pops on the overrun, 0..1
-    double exLevel = 1, inLevel = 0.35, mechLevel = 0.18, gearWhine = 0;
+    double exLevel = 1, inLevel = 0.35, mechLevel = 0.18, bustle = 0, gearWhine = 0;       // bustle: steady noise of the moving parts
     bool   direct = false;                       // injectors in the cylinders, at high pressure: louder
     double timingTeeth = 21;                     // of the crank sprocket or gear that drives the cams
     std::array<double, 3> block{{850, 1900, 3600}};      // structure resonances, Hz
@@ -451,8 +451,8 @@ private:
     Gearbox gearbox;
     double second = 0, bypass = 0;             // how far the second turbo has joined; how far the bypass valve is open
     double phBlower = 0, phGear = 0, phStart = 0, wob = 0;
-    double tick[MODES]{}, thud = 0;
-    OnePole bovLp, bovHp, rushHp, whLp, roadLp, windLp, windHp, tickLp, knockHp, mechLp;
+    double tick[MODES]{}, thud = 0, rattle = 0;
+    OnePole bovLp, bovHp, rushHp, whLp, roadLp, windLp, windHp, tickLp, knockHp, mechLp, busyLp, busyHp;
     Biquad res[MODES], sq1, sq2;
     OnePole scrubLp;
     double sqEnv = 0;
@@ -535,7 +535,7 @@ private:
         // Each mode has its own still points along the engine, so every cylinder ticks a little differently.
         for (int i = 0; i < n; ++i)
             for (int k = 0; k < MODES; ++k) cyls[i].ring[k] = 0.35 + 0.65 * std::fabs(std::cos(PI * (k + 1) * (i * 0.37 + 0.13)));
-        tickLp.set(5500); knockHp.set(700); mechLp.set(9000);
+        busyLp.set(8000); busyHp.set(900); tickLp.set(5500); knockHp.set(700); mechLp.set(9000);
         kOpen = lpCoef(25); kClose = lpCoef(car.spec.shiftTime < 0.1 ? 18 : 11);
         scrubLp.set(2600); sq1.bandpass(815, 14, SR); sq2.bandpass(1240, 11, SR);
         bovLp.set(5200); bovHp.set(900); rushHp.set(3500); whLp.set(9000);
@@ -976,6 +976,7 @@ private:
     void hit(const Cylinder& c, double force) {
         force *= 0.7 + 0.6 * rng.uni();
         for (int k = 0; k < MODES; ++k) tick[k] += force * c.ring[k];
+        rattle += force;
     }
     // The metal parts of one cylinder that knock against each other. a: 0..720, 0 = firing TDC.
     // When the injectors open and shut, in degrees after firing TDC.
@@ -1019,6 +1020,12 @@ private:
             const double x = tick[i] * (0.4 + noise) * 3.0;
             tick[i] -= tick[i] * DT * 3200;
             y += res[i].run(i < 3 ? body + x + mesh : 0.25 * body + 1.3 * x + mesh) * (i == 0 ? 1.2 : i == 1 ? 1.0 : 0.8);
+        }
+        // Belts, pumps, chain and valve gear never fall silent, and every knock rattles on around the engine bay for
+        // some hundredths of a second. Without this, an idle is a row of separate clicks.
+        if (spec.bustle > 0) {
+            rattle -= rattle * DT * 120;
+            y += busyHp.hp(busyLp.lp(rng.bi())) * spec.bustle * (0.25 + n + 8 * rattle);
         }
         mech = mechLp.lp(y) * level.mech * spec.mechLevel;
         if (muteExtras) return;

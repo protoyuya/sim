@@ -17,7 +17,7 @@ export const ENGINES = {
     strokeCycle: 720, // 4-stroke
     // Firing angles in degrees (0-720) for 1-5-3-6-2-4, slight real-world pulse grouping
     firingAngles: [0, 120, 240, 360, 480, 600],
-    idleRpm: 850,
+    idleRpm: 870,
     redlineRpm: 8000,
     tachMax: 9000,
     // The real engine's peak power and torque. tests/physics.test.js holds the simulation to them.
