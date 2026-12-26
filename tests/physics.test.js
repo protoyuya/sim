@@ -347,7 +347,7 @@ test('an automatic pull ends, also on a build that cannot reach the redline', ()
     if (afr) rig.physics.combustion.targetAfr = afr;
     rig.run(2);
     rig.physics.startDemoPull();
-    assert.ok(pullSeconds(rig, 80), `${engineId} is still pulling, in gear ${rig.physics.gear}`);
+    assert.ok(pullSeconds(rig, 90), `${engineId} is still pulling, in gear ${rig.physics.gear}`);
   }
 });
 

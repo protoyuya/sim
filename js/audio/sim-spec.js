@@ -8,7 +8,7 @@ export const SPEC_FIELDS = [
   'breath', 'evo', 'evc', 'ivo', 'ivc', 'camPhase', 'friction', 'heat', 'fuelCooling', 'burnVar', 'burnDur', 'headerDia',
   'crossAfter', 'valveRpm', 'crossMix', 'steep', 'exNoise', 'airHz', 'runnerLen', 'plenum', 'ductLen', 'itb', 'boxLeak',
   'blown', 'electric', 'turbos', 'switchRpm', 'shaftHz', 'vented', 'direct', 'timingTeeth', 'boostBar', 'spool', 'whistle', 'motorW', 'crackle',
-  'exLevel', 'inLevel', 'mechLevel', 'gearWhine', 'block0', 'block1', 'block2',
+  'exLevel', 'inLevel', 'mechLevel', 'bustle', 'gearWhine', 'block0', 'block1', 'block2',
   'mass', 'grip', 'driven', 'cdA', 'clA', 'efficiency', 'shiftTime', 'wheelR', 'manual', 'gears',
   'ratioR', 'ratio1', 'ratio2', 'ratio3', 'ratio4', 'ratio5', 'ratio6', 'ratio7', 'ratio8',
   'dogs', 'dogGap', 'inputInertia', 'gearCentre', 'gearFace',
@@ -40,7 +40,7 @@ const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
 // friction is what makes the revs fall when you lift off. Below about 1.2, a high-revving road engine takes too long.
 const TUNING = {
-  s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.2,
+  s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.46, exNoise: 0.3, bustle: 0.15,
     breath: 1.19, runner: 0.38, ivo: 328, evc: 389, ivc: 618, heat: 1.135, friction: 1.28, camPhase: 20 },
   s65_v8: { ...ROAD, itb: true, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
     breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.066, friction: 1.28, camPhase: 50 },
@@ -88,6 +88,11 @@ const HEADER_SPREAD = {
 // A six breathes through two groups of three, which fire in turn. Pipes that differ between the groups but not
 // within them add the rasp of a six (orders 1.5, 4.5, 7.5). Any other pattern adds the orders of a V8 (1, 2, 4).
 const SIX_UNEQUAL = [0.95, 1.12];
+// A real S54 has more than those: orders 3.5, 4, 5 and 5.5 are only 10 to 15 dB below its main note. These lengths,
+// the steepness and the muffler below were fitted to the sound of a real E46 M3 at 4200 to 7700 rpm. They are not
+// measured lengths, and that car's exhaust may not have been stock. Their mean stays close to the
+// length from the 3D scan.
+const S54_SPREAD = [1.008, 1.212, 1.325, 1.141, 0.907, 0.76];
 
 // ---- exhaust sections, from the collector to the tip ----
 // Fields as in PipeSpec in wasm-engine/gas-sim/gas_sim.hpp: length m, diameter m, loss Hz, gain, kind (0 open,
@@ -95,7 +100,7 @@ const SIX_UNEQUAL = [0.95, 1.12];
 const open = (len, dia, drag = 0) => [len, dia, 12000, 0.985, 0, 0, 0, drag];
 const catalyst = (len, dia) => [len, dia, 9000, 0.95, 1, 0, 0, 0.3];
 const packed = (len, dia, hz, drag = 0.25) => [len, dia, hz, 0.98, 2, 0, 0, drag];
-const chamber = (len, dia, pocketIn, pocketOut, drag) => [len, dia, 5000, 0.96, 3, pocketIn, pocketOut, drag];
+const chamber = (len, dia, pocketIn, pocketOut, drag, hz = 5000) => [len, dia, hz, 0.96, 3, pocketIn, pocketOut, drag];
 
 // The header pipes of the S54: US ones are 246 mm long and 37 mm inside, plus about 70 mm of port, from an owner's
 // 3D scan (nam3forum.com, "S54 Header Design talk"). The European ones are an estimate, set equal to these.
@@ -104,12 +109,13 @@ const S54_PRIMARY = { lengthM: 0.316, diameterM: 0.037 };
 // How each car carries its exhaust to the tail. m: collector to tip. The lengths are estimates from where the
 // engine sits, and so are the mufflers, except:
 //   S54: one 40 litre case for two channels (BMW's training module). The gas turns around inside it and loses
-//        1.1 psi at full power (Dinan's white paper D660-4604), which the drag here adds up to.
+//        1.1 psi at full power (Dinan's white paper D660-4604), which the drag here adds up to. m counts the way
+//        back and forth inside the case.
 //   S65: 35 litres in total, filled with absorbing material (BMW's training module).
 //   LFA: a flap opens the direct way out above 3000 rpm (mag.lexus.co.uk).
 // litres: per channel. turns: the gas goes back and forth through two chambers; otherwise a packed straight tube.
 const LAYOUT = {
-  s54: { m: 3.6, litres: 20, turns: true },
+  s54: { m: 4.53, turns: true, tail: 0.46, resonatorHz: 14000, crossMix: 0.38 },
   s65_v8: { m: 3.6, litres: 12 },
   gt3_flat6: { m: 1.2, litres: 10, valveRpm: 4000 },
   gt3_cup: { m: 1.2, litres: 10 },
@@ -122,14 +128,18 @@ const LAYOUT = {
   nascar_cup: { m: 1.7, litres: 12 }, // one short pipe to each side of the car
 };
 
-function mufflerSections(id, pipe, { litres, turns }) {
+function mufflerSections(id, pipe, { litres, turns }, engineId) {
   if (id === 'straight') return [];
   if (id === 'titanium') return [packed(0.32, pipe * 1.15, 1500, 0.15)];
   if (id === 'sport') return [packed(0.45, pipe * 1.25, 800)];
   if (!turns) return [packed(0.5, pipe * 1.35, 550, 0.4)];
+  // Fitted together with S54_SPREAD.
+  if (engineId === 's54') {
+    return [chamber(0.32, 0.1115, 0.028, 0, 1.3, 3000), open(0.365, pipe * 0.95), chamber(0.29, 0.083, 0.074, 0.035, 1.55, 3000)];
+  }
   const total = 0.45;
-  // The walls and tubes inside are full of holes, so the waves do not see the whole volume. This share makes the
-  // S54's muffler take away 5 dB(A) at low revs and 18 at the redline.
+  // The walls and tubes inside are full of holes, so the waves do not see the whole volume. This share was
+  // chosen to make a muffler take away 5 dB(A) at low revs and 18 at the redline.
   const wide = Math.sqrt((4 * 0.13 * litres) / 1000 / Math.PI / total);
   return [
     chamber(total * 0.42, wide, 0.09, 0.05, 1.35),
@@ -140,7 +150,8 @@ function mufflerSections(id, pipe, { litres, turns }) {
 
 function buildCylinders(eng, tune, headersId, baseLen) {
   const six = eng.cylinders === 6 && !tune.rotary && headersId !== 'equal' && headersId !== 'cast';
-  const spread = six ? SIX_UNEQUAL : HEADER_SPREAD[headersId] || HEADER_SPREAD.equal;
+  const fitted = headersId.startsWith('s54_') ? S54_SPREAD : SIX_UNEQUAL;
+  const spread = six ? fitted : HEADER_SPREAD[headersId] || HEADER_SPREAD.equal;
   if (tune.rotary) {
     // Two rotors with three faces each; all faces of a rotor share one exhaust port.
     const cylinders = [];
@@ -176,10 +187,10 @@ function buildExhaust(physics, tune, turbo) {
   }
 
   const layout = LAYOUT[engine.id];
-  const muffler = mufflerSections(config.mufflerId, pipe, layout);
-  const tail = open(0.3, pipe * 1.1, 0.2);
+  const muffler = mufflerSections(config.mufflerId, pipe, layout, engine.id);
+  const tail = open(layout.tail || 0.3, pipe * 1.1, 0.2);
   const cat = { stock_cat: catalyst(0.13, pipe * 1.65), sport_cat: catalyst(0.05, pipe * 1.65) }[config.midpipeId];
-  const resonator = config.midpipeId === 'stock_cat' && layout.m > 2 ? packed(0.35, pipe * 1.2, 3500, 0.2) : null;
+  const resonator = config.midpipeId === 'stock_cat' && layout.m > 2 ? packed(0.35, pipe * 1.2, layout.resonatorHz || 3500, 0.2) : null;
   const length = (list) => list.reduce((sum, s) => sum + (s ? s[0] : 0), 0);
 
   sections.push(open(0.08, pipe));
@@ -283,9 +294,9 @@ export function buildSimSpec(physics) {
     headerDia,
     crossAfter,
     valveRpm: (muffler.id === 'stock' && LAYOUT[eng.id]?.valveRpm) || 0,
-    crossMix: midpipe.id === 'stock_cat' ? 0.15 : 0.35,
+    crossMix: midpipe.id === 'stock_cat' ? LAYOUT[eng.id]?.crossMix || 0.15 : 0.35,
     steep: tune.steep * (cast ? 0.8 : 1),
-    exNoise: 1,
+    exNoise: tune.exNoise || 1,
     airHz: 11000,
     runnerLen: tune.runner,
     plenum: itb ? airbox : tune.plenum || litres * 1.2,
@@ -308,6 +319,7 @@ export function buildSimSpec(physics) {
     exLevel: 1,
     inLevel: itb ? 1 : intake.intakeGain / 0.52,
     mechLevel: 0.06 + 0.2 * eng.sound.mechanicalWhine,
+    bustle: tune.bustle || 0,
     gearWhine: transmission.gearWhine * 1.6,
     block0: block[0],
     block1: block[1],
