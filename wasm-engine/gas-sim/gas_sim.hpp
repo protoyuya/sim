@@ -34,6 +34,8 @@ struct Pipe {
     double g = 1;                   // broadband loss of the waves. The steady stream passes in full, or gas would vanish
     OnePole streamF, streamB;
     double steep = 0, shF = 0;      // wave steepening (loud peaks travel faster)
+    double sharpest = 2;            // how fast lateF may shrink, in samples per sample
+    double lateF = 0;               // how long ago the wave that arrives now set off, in samples
     double outF = 0, outB = 0;      // what arrives at the far end / the engine end
 
     void init(double len, double area, double c, double rho, double lossHz, double gain, double steepness) {
@@ -42,15 +44,19 @@ struct Pipe {
         fwd.init(D * 1.5 + 8); bwd.init(D * 1.5 + 8);
         lossF.set(lossHz); lossB.set(lossHz);
         streamF.set(15); streamB.set(15);
-        g = gain; steep = steepness;
+        g = gain; steep = steepness; lateF = D;
     }
     void arrive(double speed) { passF(speed); passB(speed); }
     // Both return the wave before the walls have dulled it. speed: relative speed of sound (hot gas is faster)
     double passF(double speed) {
         // Finite-amplitude waves: crests catch up with troughs and form shock fronts.
-        double k = clampd(outF * 8.9e-6 * steep, -0.14, 0.14);
+        const double k = clampd(outF * 8.9e-6 * steep, -0.14, 0.14);
         shF += 0.25 * (k - shF);
-        double x = fwd.read(std::max(1.0, D / speed * (1 - shF)));
+        // A crest that has caught up merges with the wave in front of it. It cannot overtake it, so the wave is
+        // never read backwards, which would tear it apart and crackle. Nor does a front get ever sharper on its way
+        // down a long pipe.
+        lateF = clampd(std::max(1.0, D / speed * (1 - shF)), lateF - sharpest, lateF + 0.99);
+        double x = fwd.read(lateF);
         x = x * g + streamF.lp(x) * (1 - g);
         outF = lossF.lp(x);
         return x;
@@ -249,6 +255,7 @@ struct EngineSpec {
 };
 
 struct Levels { double ex = 1, in = 1, mech = 1; };
+constexpr double TYPICAL_LEVEL = 1.0 / 500;     // Levels::ex of an ordinary road car. Same as in js/audio/sim-core.js
 
 // =============================================================================
 //  Turbocharger
@@ -491,7 +498,10 @@ private:
             if (h < 0) h = static_cast<int>(headers.size());
             if (h >= static_cast<int>(headers.size())) {
                 headers.resize(h + 1);
-                headers[h].pipe.init(c.s.headerLen * (1 + 0.004 * rng.bi()), Sh, cEx * 1.06, rhoEx, 14000, 0.985, spec.steep);
+                // Every metre of wall takes away more of the highs
+                const double lossHz = 14000 * std::min(1.0, 0.5 / c.s.headerLen);
+                headers[h].pipe.init(c.s.headerLen * (1 + 0.004 * rng.bi()), Sh, cEx * 1.06, rhoEx, lossHz, 0.985, spec.steep);
+                headers[h].pipe.sharpest = 0.5 / (c.s.headerLen * c.s.headerLen);         // an estimate
                 headers[h].heat.init(c.s.headerLen, spec.headerDia, false);
                 banks[c.s.bank].heads.push_back(h);
             }
@@ -1027,7 +1037,9 @@ private:
         const double y = gearbox.step(car.gear, omega, car.wheel * car.ratio(car.gear), car.wheel / car.spec.wheelR,
                                       car.shaftT, car.clutchDamping(), car.clutchPedal);
         if (gearbox.changed) car.clunk = 0;                                 // the dogs make their own sound
-        return 2.5 * std::tanh(y * 1.0e-4 / 2.5);                           // a bang into gear is far louder than speakers can play
+        // A loud car is turned down, and its gears with it. Then they are as loud against the engine as they are in any car.
+        const double turnedDown = std::min(1.0, level.ex / TYPICAL_LEVEL);
+        return 2.5 * std::tanh(y * 0.5e-4 * turnedDown / 2.5);              // a bang into gear is far louder than speakers can play
     }
     double roadSound() {
         const double n = rng.bi(), sp = car.vel / 40;
@@ -1089,6 +1101,38 @@ constexpr Spot SPOTS[] = {
     {3.0, 9000, 7.0, 1100, 0.27, 0.16},   // 3 m straight behind
     {2.6, 2400, 3.2, 5000, 0.30, 0.14},   // 2 m beside the rear wheel
     {6.3,  900, 2.4, 6000, 0.24, 0.14},   // 2 m in front
+};
+
+// Turns the sound down just before a peak that is too loud, and slowly up again. Bending the peak itself would
+// add notes that are not in the engine: a rough, crackling sound.
+class Limiter {
+public:
+    void run(double& L, double& R) {
+        L = crack(L); R = crack(R);
+        const double peak = std::max(std::fabs(L), std::fabs(R));
+        wanted[at] = peak > MOST ? MOST / peak : 1;
+        const double least = *std::min_element(wanted.begin(), wanted.end());
+        held = least < held ? least : held + (least - held) * RELEASE;
+        sum += held - recent[at]; recent[at] = held;                       // the average moves in a straight line to the peak
+        std::swap(L, wait[0][at]); std::swap(R, wait[1][at]);
+        at = (at + 1) % AHEAD;
+        const double gain = sum / AHEAD;
+        L = clampd(L * gain, -1, 1); R = clampd(R * gain, -1, 1);
+    }
+
+private:
+    static constexpr int    AHEAD = 72;                                    // samples: 1.5 ms
+    static constexpr double MOST = 0.8, RELEASE = 1.0 / (0.04 * RATE);
+    // A backfire is a crack anyway. It is cut short, or it would pull the engine down with it.
+    static double crack(double x) {
+        const double a = std::fabs(x);
+        return a <= 1 ? x : std::copysign(1 + 0.3 * std::tanh((a - 1) / 0.3), x);
+    }
+    static std::array<double, AHEAD> ones() { std::array<double, AHEAD> a; a.fill(1); return a; }
+    std::array<double, AHEAD> wanted = ones(), recent = ones();
+    std::array<double, AHEAD> wait[2]{};
+    double held = 1, sum = AHEAD;
+    int    at = 0;
 };
 
 class Studio {
@@ -1183,11 +1227,14 @@ public:
             }
             back = std::min(1.0, back + 1.5 / RATE);
             const double y[2] = {L * level, R * level};
+            double heard[2];
             for (int c = 0; c < 2; ++c) {
                 tail[c] *= 0.995;
                 last[c] = y[c] * smooth01(back) + tail[c];
-                out[2 * n + c] = static_cast<float>(limit(last[c] * vol));
+                heard[c] = last[c] * vol;
             }
+            limiter.run(heard[0], heard[1]);
+            for (int c = 0; c < 2; ++c) out[2 * n + c] = static_cast<float>(heard[c]);
         }
     }
 
@@ -1218,12 +1265,7 @@ private:
     double env = 0.0, gain = 0.3, vol = 0;
     double last[2]{}, tail[2]{}, back = 1;                                    // back: fades in after a flyby
     bool   wasFlyby = false;
-    static double limit(double x) {                                           // clean to 0.6, then rounds off
-        const double a = std::fabs(x);
-        if (a <= 0.6) return x;
-        const double y = 0.6 + 0.38 * std::tanh((a - 0.6) / 0.38);
-        return x < 0 ? -y : y;
-    }
+    Limiter limiter;
 };
 
 }  // namespace gas

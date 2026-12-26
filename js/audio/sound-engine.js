@@ -93,7 +93,9 @@ export class SoundEngine {
     this.echoGain = new GainNode(ctx, { gain: 0 });
     this.node.connect(safety);
     this.echoGain.connect(safety);
-    safety.connect(this.analyser).connect(ctx.destination);
+    // A compressor node also turns everything up, by 2 to 3 dB here, and the speakers cut off whatever goes past 1.
+    const headroom = new GainNode(ctx, { gain: 0.8 });
+    safety.connect(headroom).connect(this.analyser).connect(ctx.destination);
     this._loadEcho();
 
     // The page stops sending pedals in a hidden tab, so stop the car as well.
