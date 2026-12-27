@@ -6,7 +6,7 @@ import { AERO_SETUPS } from '../presets.js';
 export const SPEC_FIELDS = [
   'rotary', 'litres', 'boreStroke', 'compression', 'rodRatio', 'idle', 'redline', 'inertia',
   'breath', 'evo', 'evc', 'ivo', 'ivc', 'camPhase', 'friction', 'heat', 'fuelCooling', 'burnVar', 'burnDur', 'headerDia',
-  'crossAfter', 'valveRpm', 'crossMix', 'steep', 'exNoise', 'airHz', 'runnerLen', 'plenum', 'ductLen', 'itb', 'boxLeak',
+  'crossAfter', 'valveRpm', 'crossMix', 'steep', 'exNoise', 'rumble', 'popRich', 'airHz', 'runnerLen', 'plenum', 'ductLen', 'itb', 'boxLeak',
   'blown', 'electric', 'turbos', 'switchRpm', 'shaftHz', 'vented', 'direct', 'timingTeeth', 'boostBar', 'spool', 'whistle', 'motorW', 'crackle',
   'exLevel', 'inLevel', 'mechLevel', 'bustle', 'gearWhine', 'block0', 'block1', 'block2',
   'mass', 'grip', 'driven', 'cdA', 'clA', 'efficiency', 'shiftTime', 'wheelR', 'manual', 'gears',
@@ -40,7 +40,7 @@ const CROSS_PLANE = [0, 1, 0, 1, 1, 0, 1, 0];
 
 // friction is what makes the revs fall when you lift off. Below about 1.2, a high-revving road engine takes too long.
 const TUNING = {
-  s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.46, exNoise: 0.3, bustle: 0.15,
+  s54: { ...ROAD, itb: true, inertia: 0.21, banks: EVEN_BANKS, pipeMm: 60, steep: 1.46, exNoise: 0.3, rumble: 0, popRich: 1.14, bustle: 0.09,
     breath: 1.19, runner: 0.38, ivo: 328, evc: 389, ivc: 618, heat: 1.135, friction: 1.28, camPhase: 20 },
   s65_v8: { ...ROAD, itb: true, inertia: 0.2, banks: CROSS_PLANE, pipeMm: 63, steep: 1.1,
     breath: 1.19, runner: 0.24, ivo: 334, evc: 385, ivc: 582, heat: 1.066, friction: 1.28, camPhase: 50 },
@@ -297,6 +297,8 @@ export function buildSimSpec(physics) {
     crossMix: midpipe.id === 'stock_cat' ? LAYOUT[eng.id]?.crossMix || 0.15 : 0.35,
     steep: tune.steep * (cast ? 0.8 : 1),
     exNoise: tune.exNoise || 1,
+    rumble: tune.rumble ?? 0.04, // a real E46 M3 has none of this at high revs; the other cars were not compared
+    popRich: tune.popRich ?? 1.05, // the stock 13.2:1 mix is 1.11, so the S54 only pops when set richer or tuned for it
     airHz: 11000,
     runnerLen: tune.runner,
     plenum: itb ? airbox : tune.plenum || litres * 1.2,
