@@ -232,6 +232,8 @@ struct EngineSpec {
     double crossMix = 0;
     double steep = 1.0;                          // exhaust rasp
     double exNoise = 1.0;                        // turbulence hiss
+    double rumble = 0.04;                        // extra low notes at the tailpipe, which a pipe end hardly radiates
+    double popRich = 1.05;                       // how rich the mix must be, against 14.7:1, before spare fuel pops in the exhaust
     double airHz = 11000;                        // distance to the listener dulls the exhaust
 
     double runnerLen = 0.32, plenum = 3.0;       // metres, litres
@@ -676,7 +678,7 @@ private:
         const double air = 1 / (1 + 1 / afr);                             // share of air in the fresh charge
         const double perKgAir = 44e6 * std::min(1 / 14.7, 1 / afr) * (1 - 0.30 * clampd((14.7 - afr) / 14.7, 0, 1));
         const double fuelMix = perKgAir * air * 0.90 * spec.heat;          // J per kg of mixture
-        const double spare = clampd((14.7 / afr - 1.05) * 3, 0, 1);        // unburnt fuel in the exhaust
+        const double spare = clampd((14.7 / afr - spec.popRich) * 3, 0, 1);  // unburnt fuel in the exhaust
         const double off = clampd((afr - 16.2) / 2.5, 0, 1) + clampd((10.4 - afr) / 2.0, 0, 1);      // too lean or too rich to light
         const double slow = 1 + 0.9 * clampd((afr - 13.2) / 4, 0, 1) + 0.4 * clampd((11.5 - afr) / 2.5, 0, 1);
 
@@ -913,7 +915,7 @@ private:
             Pipe& p = b.ducts[np - 1].pipe;
             const double low = b.tip.lp(p.outF), back = -low * mouth - b.stream.lp(low) * (1 - mouth);
             // A pipe end radiates the change in flow, so the lowest notes mostly stay inside.
-            double rad = p.outF - low + 0.04 * b.rumble.hp(low);
+            double rad = p.outF - low + spec.rumble * b.rumble.hp(low);
             const double flow = std::fabs(p.outF - back);
             double nz = b.n1.lp(rng.bi()); nz -= b.n2.lp(nz);
             // Speed of the gas, m/s. Its hiss grows steeply with it
